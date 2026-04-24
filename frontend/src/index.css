@@ -1,0 +1,383 @@
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+.project-detail-compact-table .ant-table-thead > tr > th {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.project-detail-compact-table .ant-table-tbody > tr > td {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.project-detail-compact-table .ant-table-cell {
+  line-height: 1.15;
+}
+
+.project-detail-compact-table .project-detail-first-col {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+
+.cost-composition-row-summary td,
+.cost-composition-row-derived td {
+  background: #f2f2f2 !important;
+}
+
+.cost-composition-table .ant-table-thead > tr > th {
+  text-align: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.cost-composition-table .ant-table-tbody > tr > td {
+  text-align: center;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  line-height: 1.15;
+  word-break: break-all;
+  white-space: normal;
+}
+
+.kw-dev-high-pos {
+  background: rgba(255, 0, 0, 0.18) !important;
+  box-shadow: 0 0 0 1px rgba(255, 0, 0, 0.65) inset, 0 0 10px rgba(255, 0, 0, 0.65) !important;
+}
+
+.kw-dev-high-neg {
+  background: rgba(0, 102, 255, 0.16) !important;
+  box-shadow: 0 0 0 1px rgba(0, 102, 255, 0.6) inset, 0 0 10px rgba(0, 102, 255, 0.6) !important;
+}
+
+.viz-compact-table .ant-table-thead > tr > th,
+.viz-compact-table .ant-table-tbody > tr > td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  font-size: 13px;
+}
+
+.thgo-scope {
+  position: relative;
+}
+
+.thgo-outline {
+  position: fixed;
+  z-index: 2000;
+  pointer-events: none;
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.945);
+  box-shadow: 0 0 0 1px rgb(119, 119, 119) inset, 0 0 14px rgb(223, 163, 163);
+  border-radius: 1px;
+}
+
+.vdtt-wrap {
+  width: 100%;
+}
+
+.vdtt-exportbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+}
+
+.vdtt-exportbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vdtt-exportbar-tip {
+  color: #595959;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.vdtt-scroll {
+  overflow-x: auto;
+}
+
+.vdtt-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  table-layout: fixed;
+}
+
+.vdtt-table + .vdtt-table {
+  margin-top: -1px;
+}
+
+.vdtt-table th,
+.vdtt-table td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.vdtt-head-main th,
+.vdtt-head-sub th {
+  background: #c7d5f0;
+  font-weight: 600;
+}
+
+.vdtt-head-sub th {
+  font-weight: 600;
+}
+
+.vdtt-left {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.vdtt-row-batch:hover {
+  background: rgba(110, 210, 255, 0.22);
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+.vdtt-unit {
+  white-space: nowrap;
+}
+
+.vdtt-empty {
+  color: #595959;
+}
+
+.vdtt-rate {
+  font-weight: 600;
+}
+
+.vdtt-rate-pos {
+  color: #db2222;
+}
+
+.vdtt-rate-neg {
+  color: #4fcf13;
+}
+
+.vdtt-rate-zero {
+  color: #000;
+}
+
+.vdtt-rate-arrow {
+  margin-left: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: currentColor;
+}
+
+.vdtt-tip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 320px;
+  padding: 6px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  color: #111;
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.vdtt-tip-left {
+  transform: translateX(-100%);
+}
+
+.vdtt-tip-line {
+  white-space: nowrap;
+}
+
+.vdtt-head-wrap {
+  display: inline-block;
+  white-space: pre-line;
+}
+
+.vdtt-profit .vdtt-head-sub th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.vdtt-profit .vdtt-head-wrap {
+  white-space: normal;
+  word-break: break-all;
+}
+
+.vdtt-section {
+  width: 36px;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 1px;
+}
+
+.vdtt-section-resource {
+  background: #00a7e1 !important;
+}
+
+.vdtt-section-cost {
+  background: #f5b400 !important;
+}
+
+.vdtt-section-profit {
+  background: #8bc34a !important;
+}
+
+.pcdt-proj-odd {
+  background: #95d25a !important;
+}
+
+.pcdt-proj-even {
+  background: #ffd24d !important;
+}
+
+.pcdt-rate {
+  background: #ffffff !important;
+}
+
+.pcdt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.pcdt-head-title {
+  font-weight: 700;
+}
+
+.vdtt-head-batch,
+.pcdt-head-batch {
+  cursor: pointer;
+  user-select: none;
+}
+
+.vdtt-head-batch:hover,
+.pcdt-head-batch:hover {
+  filter: brightness(1.04);
+}
+
+.pcdt-head-select {
+  width: 120px;
+}
+
+.pcdt-rate-select {
+  width: 140px;
+}
+
+.app-header.ant-layout-header {
+  position: relative;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+.app-header.ant-layout-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1000px circle at 18% 10%, rgba(110, 210, 255, 0.34), rgba(0, 0, 0, 0) 58%),
+    radial-gradient(900px circle at 90% 35%, rgba(70, 130, 255, 0.22), rgba(0, 0, 0, 0) 60%),
+    linear-gradient(135deg, rgba(137, 16, 148, 0.92) 0%, rgba(24, 158, 192, 0.82) 48%, rgba(70, 155, 211, 0.72) 100%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  z-index: 0;
+}
+
+.app-header.ant-layout-header > * {
+  position: relative;
+  z-index: 1;
+}
+
+.app-header a,
+.app-header .anticon,
+.app-header .ant-space,
+.app-header .ant-space-item {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.app-header a:hover {
+  color: rgba(255, 255, 255, 0.98);
+}
+
+.app-sider.ant-layout-sider {
+  background: transparent !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.18);
+}
+
+.app-sider .ant-layout-sider-children {
+  position: relative;
+  overflow: hidden;
+}
+
+.app-sider .ant-layout-sider-children::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1000px circle at 18% 10%, rgba(110, 210, 255, 0.34), rgba(0, 0, 0, 0) 58%),
+    radial-gradient(900px circle at 90% 35%, rgba(70, 130, 255, 0.22), rgba(0, 0, 0, 0) 60%),
+    linear-gradient(180deg, rgba(111, 10, 121, 0.92) 0%, rgba(15, 133, 163, 0.82) 48%, rgba(34, 143, 216, 0.72) 100%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  z-index: 0;
+}
+
+.app-sider .ant-layout-sider-children > * {
+  position: relative;
+  z-index: 1;
+}
+
+.app-sider .ant-menu,
+.app-sider .ant-menu-dark,
+.app-sider .app-sider-menu {
+  background: transparent !important;
+}
+
+.app-sider :where(.ant-menu-dark).ant-menu-inline {
+  border-inline-end: 0 !important;
+}
+
+.app-sider :where(.ant-menu-dark) .ant-menu-item {
+  border-radius: 10px;
+  margin: 4px 8px;
+}
+
+.app-sider :where(.ant-menu-dark) .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+.app-sider :where(.ant-menu-dark) .ant-menu-item-selected {
+  background: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset, 0 10px 26px rgba(0, 85, 255, 0.18);
+}
+
+.app-sider :where(.ant-menu-dark) .ant-menu-item-selected::after {
+  border-right: 0 !important;
+}
+
+.version-fee-hint {
+  color: rgba(214, 70, 70, 0.45);
+  font-style: italic;
+}

@@ -1,0 +1,183 @@
+# Python
+__pycache__/
+*.pyc
+
+# 前端
+node_modules/
+dist/
+.vite/
+.env
+
+# 系统
+.DS_Store
+Thumbs.db
+1、湖南资源摸排成本估算（自动化）.xlsx
+1、湖南资源摸排成本估算（自动化V2）.xlsx
+backend/app.db
+# 数据库文件
+*.db
+
+# 临时Excel/测试数据
+*.xlsx
+*.xls
+
+# 本地环境配置
+.env
+# ==============================================
+# 🔧 系统自动生成的垃圾文件（所有系统通用）
+# ==============================================
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.TemporaryItems
+.fseventsd
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ==============================================
+# 🐍 Python 后端相关（你的项目核心）
+# ==============================================
+# Python 字节码缓存（你之前踩坑的核心）
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# 虚拟环境（绝对不能提交）
+venv/
+env/
+ENV/
+.venv
+.env
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# 数据库文件（你项目里的 app.db 这类）
+*.db
+*.sqlite
+*.sqlite3
+
+# 日志文件
+*.log
+
+# 本地配置/敏感信息（绝对不能提交）
+.env
+.env.local
+.env.*.local
+config_local.py
+secrets.py
+
+# ==============================================
+# 🌐 前端 React/Vite 相关（你的项目核心）
+# ==============================================
+# 依赖包（你之前踩坑的 node_modules）
+node_modules/
+.npm/
+.yarn/
+.pnpm/
+
+# 打包产物（dist/build 文件夹）
+dist/
+dist-ssr/
+build/
+*.local
+
+# Vite 缓存（你之前踩坑的 .vite）
+.vite/
+.vitepress/
+
+# 测试覆盖率
+coverage/
+.nyc_output/
+
+# 本地环境变量
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# 临时文件
+*.tsbuildinfo
+*.log
+
+# ==============================================
+# 📊 临时/测试/数据文件（你项目里的 Excel 等）
+# ==============================================
+# Excel/表格文件
+*.xlsx
+*.xls
+*.csv
+*.xlsm
+
+# 压缩包
+*.zip
+*.rar
+*.7z
+*.tar.gz
+
+# 临时文档
+*.tmp
+*.temp
+*.bak
+
+# ==============================================
+# 🧩 IDE/编辑器配置（本地个性化，不该提交）
+# ==============================================
+# VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# JetBrains (PyCharm/WebStorm)
+.idea/
+*.iml
+*.iws
+*.ipr
+*.ide
+
+# Trae/其他编辑器
+.trae/
+.ultimate/
+
+# Git worktrees
+.worktrees/
+worktrees/
