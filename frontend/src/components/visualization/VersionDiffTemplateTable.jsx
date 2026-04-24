@@ -4,9 +4,11 @@ import { createPortal } from 'react-dom'
 import TableHoverGlowOutline from '../table/TableHoverGlowOutline'
 import { buildCostCompositionTableRows } from '../../utils/costCompositionTable.mjs'
 import { formatCellValue } from '../../utils/format'
+import { formatCurtailmentRateForCompare } from '../../utils/curtailmentRateFormat.mjs'
 import { exportCompareTableXlsx, getRegionCostKwAverages, saveResourceProjectRemark } from '../../services/api'
 import { getProjectLocationRawFromHomeMetrics } from '../../utils/projectLocationGrouping'
 import { filterBlockCols, filterBlockRows } from '../../utils/compareTableExportModel.mjs'
+import { buildProfitHeaderIndexMap } from '../../utils/profitHeaderMapping.mjs'
 import { buildMatrix, getSideTriState, setSideAll, toggleMatrixRowAll, toggleSideAll } from '../../utils/compareExportBatchToggle.mjs'
 import { downloadAxiosBlobResponse, getAxiosErrorMessage } from '../../utils/downloadBlob.mjs'
 
@@ -235,12 +237,16 @@ const PROFIT_ROWS = [
   { key: 'irr_equity', label: '资本金收益率', unit: '%' },
   { key: 'p7_price', label: '7%反算售价', unit: '万元' },
   { key: 'p7_profit', label: '7%销售利润', unit: '万元' },
+  { key: 'p7_unit_price', label: '7%反算销售单价', unit: '元/kW' },
   { key: 'p6_price', label: '6%反算售价', unit: '万元' },
   { key: 'p6_profit', label: '6%销售利润', unit: '万元' },
+  { key: 'p6_unit_price', label: '6%反算销售单价', unit: '元/kW' },
   { key: 'p55_price', label: '5.5%反算售价', unit: '万元' },
   { key: 'p55_profit', label: '5.5%销售利润', unit: '万元' },
+  { key: 'p55_unit_price', label: '5.5%反算销售单价', unit: '元/kW' },
   { key: 'p5_price', label: '5%反算售价', unit: '万元' },
-  { key: 'p5_profit', label: '5%销售利润', unit: '万元' }
+  { key: 'p5_profit', label: '5%销售利润', unit: '万元' },
+  { key: 'p5_unit_price', label: '5%反算销售单价', unit: '元/kW' }
 ]
 
 const isPriceHeader = (h) => {
@@ -299,62 +305,12 @@ const buildProfitInfo = (versionRow) => {
     if (!tierMap.has(tierKey)) tierMap.set(tierKey, r)
   }
 
-  const irrTotalIdx = findHeaderIndex({
-    headers,
-    candidates: ['全投税后收益率（%）', '全投税后收益率(%)', '全投资后收益率（%）', '全投资后收益率(%)'],
-    fallbackKeywords: ['全投', '收益率']
-  })
-  const irrEquityIdx = findHeaderIndex({
-    headers,
-    candidates: ['资本金收益率（%）', '资本金收益率(%)'],
-    fallbackKeywords: ['资本金', '收益率']
-  })
-
-  const p7PriceIdx = findHeaderIndex({
-    headers,
-    candidates: ['7%反算售价（万元）', '7%反算售价(万元)', '7%反算售价'],
-    fallbackKeywords: ['7%', '反算售价']
-  })
-  const p7ProfitIdx = findNextSalesProfitIndex({ headers, startIdx: p7PriceIdx })
-
-  const p6PriceIdx = findHeaderIndex({
-    headers,
-    candidates: ['6%反算售价（万元）', '6%反算售价(万元)', '6%反算售价'],
-    fallbackKeywords: ['6%', '反算售价']
-  })
-  const p6ProfitIdx = findNextSalesProfitIndex({ headers, startIdx: p6PriceIdx })
-
-  const p55PriceIdx = findHeaderIndex({
-    headers,
-    candidates: ['5.5%反算售价（万元）', '5.5%反算售价(万元)', '5.5%反算售价'],
-    fallbackKeywords: ['5.5%', '反算售价']
-  })
-  const p55ProfitIdx = findNextSalesProfitIndex({ headers, startIdx: p55PriceIdx })
-
-  const p5PriceIdx = findHeaderIndex({
-    headers,
-    candidates: ['5%反算售价（万元）', '5%反算售价(万元)', '5%反算售价'],
-    fallbackKeywords: ['5%', '反算售价']
-  })
-  const p5ProfitIdx = findNextSalesProfitIndex({ headers, startIdx: p5PriceIdx })
-
   return {
     headers,
     groupIdx,
     tierKeys: Array.from(tierMap.keys()),
     tierMap,
-    idx: {
-      irr_total: irrTotalIdx,
-      irr_equity: irrEquityIdx,
-      p7_price: p7PriceIdx,
-      p7_profit: p7ProfitIdx,
-      p6_price: p6PriceIdx,
-      p6_profit: p6ProfitIdx,
-      p55_price: p55PriceIdx,
-      p55_profit: p55ProfitIdx,
-      p5_price: p5PriceIdx,
-      p5_profit: p5ProfitIdx
-    }
+    idx: buildProfitHeaderIndexMap(headers)
   }
 }
 
@@ -944,7 +900,7 @@ function VersionDiffTemplateTable({
             candidates: picker.candidates,
             fallbackKeywords: picker.fallbackKeywords
           })
-          return normalizePercentValue(raw)
+          return formatCurtailmentRateForCompare(raw)
         }
         return pickByCandidates({
           items: baseRow?.home_metrics,
@@ -969,7 +925,7 @@ function VersionDiffTemplateTable({
             candidates: picker.candidates,
             fallbackKeywords: picker.fallbackKeywords
           })
-          return normalizePercentValue(raw)
+          return formatCurtailmentRateForCompare(raw)
         }
         return pickByCandidates({
           items: targetRow?.home_metrics,
@@ -1539,7 +1495,7 @@ function VersionDiffTemplateTable({
                         candidates: picker.candidates,
                         fallbackKeywords: picker.fallbackKeywords
                       })
-                      return normalizePercentValue(raw)
+                      return formatCurtailmentRateForCompare(raw)
                     }
                     return pickByCandidates({
                       items: baseRow?.home_metrics,
@@ -1564,7 +1520,7 @@ function VersionDiffTemplateTable({
                         candidates: picker.candidates,
                         fallbackKeywords: picker.fallbackKeywords
                       })
-                      return normalizePercentValue(raw)
+                      return formatCurtailmentRateForCompare(raw)
                     }
                     return pickByCandidates({
                       items: targetRow?.home_metrics,

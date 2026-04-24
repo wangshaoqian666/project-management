@@ -6,6 +6,17 @@ const normalizeHeader = (s) =>
     .replace(/）/g, ')')
     .toLowerCase()
 
+const parseFirstNumber = (raw) => {
+  if (raw === null || raw === undefined || raw === '') return null
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
+  const s = typeof raw === 'string' ? raw.trim().replaceAll(',', '') : String(raw).trim().replaceAll(',', '')
+  if (!s) return null
+  const m = s.match(/-?(?:\d+\.?\d*|\.\d+)/)
+  if (!m) return null
+  const n = Number(m[0])
+  return Number.isFinite(n) ? n : null
+}
+
 const toNumber = (v) => {
   if (v === null || v === undefined || v === '') return null
   if (typeof v === 'number') return Number.isFinite(v) ? v : null
@@ -13,7 +24,8 @@ const toNumber = (v) => {
     const s = v.trim().replaceAll(',', '')
     if (!s) return null
     const n = Number(s)
-    return Number.isFinite(n) ? n : null
+    if (Number.isFinite(n)) return n
+    return parseFirstNumber(s)
   }
   return null
 }
@@ -80,8 +92,8 @@ const pickCostTotalWan = (costDetails, item) => {
 }
 
 const HOME_METRIC_HEADER_MAP = {
-  项目容量: ['项目容量', '项目容量（万千瓦）', '项目容量(万千瓦)'],
-  风机台数: ['风机台数'],
+  项目容量: ['项目容量', '项目容量（万千瓦）', '项目容量(万千瓦)', '项目容量（万kW）', '项目容量(万kW)'],
+  风机台数: ['风机台数', '风机数量'],
   新建道路长度: ['新建道路长度', '新建道路（km）', '新建道路(km)'],
   改造道路长度: ['改造道路长度', '改造道路（km）', '改造道路(km)'],
   外送线路长度: ['外送线路长度', '外送长度长度（km）', '外送长度长度(km)', '外送长度（km）', '外送长度(km)']
@@ -240,4 +252,3 @@ export function buildCostCompositionTableRows({ costDetails, homeMetrics, remark
     buildBaseRow({ item: '去除风机单位千瓦造价（元/kW）', unit: '', qty: null, totalWan: kwWithoutWind, unitPriceWan: null, kwIndicatorYuanPerKw: null, remark: '', rowType: 'derived' })
   ]
 }
-

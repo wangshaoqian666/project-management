@@ -15,6 +15,7 @@ import_bp = Blueprint('import', __name__, url_prefix='/api/import')
 FORMULA_REF_PATTERN = re.compile(r"^=(?:'([^']+)'|([^'!]+))!([A-Z]+[0-9]+)$")
 PRICE_GROUP_TITLE_PATTERN = re.compile(r'^\s*电价\s*([0-9]+(?:\.[0-9]+)?)\s*元/kwh\s*$', re.IGNORECASE)
 _MERGED_MASTER_CACHE = {}
+PAREN_CONTENT_PATTERN = re.compile(r'[\(\（][^\)\）]*[\)\）]')
 
 
 def _normalize_header(value):
@@ -38,6 +39,9 @@ PROFIT_PRICE_HEADER_ALIASES = [
     '电价(元/kwh)',
     '电价（元/kwh）',
 ]
+PROJECT_NAME_HEADER_ALIASES = ['项目名称', '项目名']
+INVESTMENT_HEADER_ALIASES = ['建设投资（万元）', '建设投资(万元)', '建设投资']
+LIMIT_RATE_HEADER_ALIASES = ['限电率（%）', '限电率(%)', '限电率%', '限电率']
 
 
 def _make_alias_map(pairs):
@@ -108,6 +112,78 @@ def _fingerprint_data(data):
 
     normalized = _canonicalize_value(allowed)
     return json.dumps(normalized, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+
+
+def _strip_parenthetical(text):
+    t = _normalize_header(text)
+    if not t:
+        return ''
+    t = t.replace('（', '(').replace('）', ')')
+    t = PAREN_CONTENT_PATTERN.sub('', t)
+    t = t.replace('(', '').replace(')', '')
+    return t
+
+
+def _canonical_project_key(name):
+    t = _strip_parenthetical(name)
+    t = re.sub(r'\s+', '', t)
+    while t.endswith('项目'):
+        t = t[:-2]
+    return _normalize_header_key(t)
+
+
+def _best_match_canonical_key(key, candidates):
+    k = _normalize_header_key(key)
+    if not k:
+        return None
+    if k in candidates:
+        return k
+    best = None
+    best_len = -1
+    for cand in candidates:
+        if not cand:
+            continue
+        if k in cand or cand in k:
+            if len(cand) > best_len:
+                best = cand
+                best_len = len(cand)
+    return best
+
+
+def _extract_numeric(value):
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float, Decimal)):
+        try:
+            return float(value)
+        except Exception:
+            return None
+    if isinstance(value, str):
+        s = value.strip()
+        if not s:
+            return None
+        s = s.replace(',', '')
+        s = re.sub(r'\s+', '', s)
+        m = re.search(r'[-+]?\d+(?:\.\d+)?', s)
+        if not m:
+            return None
+        try:
+            return float(m.group(0))
+        except Exception:
+            return None
+    return None
+
+
+def _investment_key(value):
+    num = _extract_numeric(value)
+    if num is None:
+        return None
+    try:
+        return int(round(float(num)))
+    except Exception:
+        return None
 
 
 def _resolve_cell_value(workbook, ws, row_index, col_index, depth=0):
@@ -417,6 +493,188 @@ def extract_template_projects(workbook):
         })
     return projects
 
+
+def extract_template_v2_entries(workbook):
+    global _MERGED_MASTER_CACHE
+    _MERGED_MASTER_CACHE = {}
+    if '收益测算表' not in workbook.sheetnames:
+        raise ValueError('Excel缺少“收益测算表”分页')
+    if '成本汇总表' not in workbook.sheetnames:
+        raise ValueError('Excel缺少“成本汇总表”分页')
+
+    income_ws = workbook['收益测算表']
+    cost_ws = workbook['成本汇总表']
+
+    income_project_col = _find_header_column(workbook, income_ws, PROJECT_NAME_HEADER_ALIASES)
+    if not income_project_col:
+        return None
+    cost_project_col = _find_header_column(workbook, cost_ws, PROJECT_NAME_HEADER_ALIASES)
+    if not cost_project_col:
+        return None
+
+    cost_invest_col = _find_header_column(workbook, cost_ws, INVESTMENT_HEADER_ALIASES)
+    income_invest_col = _find_header_column(workbook, income_ws, INVESTMENT_HEADER_ALIASES)
+    income_rate_col = _find_header_column(workbook, income_ws, LIMIT_RATE_HEADER_ALIASES)
+    if not (cost_invest_col and income_invest_col and income_rate_col):
+        return None
+
+    cost_start_col = 11
+    cost_end_col = _find_cost_end_column(workbook, cost_ws, cost_start_col)
+
+    cost_entries = []
+    for row_idx in range(2, cost_ws.max_row + 1):
+        project_name = _resolve_cell_value(workbook, cost_ws, row_idx, cost_project_col)
+        if project_name is None:
+            continue
+        name_text = str(project_name).strip()
+        if not name_text:
+            continue
+
+        invest_value = _resolve_cell_value(workbook, cost_ws, row_idx, cost_invest_col)
+        invest_key = _investment_key(invest_value)
+        if invest_key is None:
+            continue
+
+        cost_items = _build_items(
+            workbook, cost_ws, row_idx, cost_start_col, cost_end_col,
+            header_transform=_canonicalize_cost_header
+        )
+        cost_items = _ensure_resource_fee_before_remark(cost_items)
+
+        cost_entries.append({
+            'row': row_idx,
+            'raw_name': name_text,
+            'canonical_key': _canonical_project_key(name_text),
+            'official_name': re.sub(r'\s+', '', _strip_parenthetical(name_text)),
+            'investment_key': invest_key,
+            'investment_value': invest_value,
+            'cost_items': cost_items,
+        })
+
+    income_entries = []
+    income_data_start = _find_first_data_row(workbook, income_ws, income_project_col)
+    if not income_data_start:
+        return {'cost_entries': cost_entries, 'income_entries': []}
+    header_rows = max(1, income_data_start - 1)
+    profit_group_start_col = _find_price_group_start_column(workbook, income_ws)
+    overview_end_col = 13
+    if isinstance(profit_group_start_col, int) and profit_group_start_col > 2:
+        overview_end_col = profit_group_start_col - 1
+
+    income_max_col = income_ws.max_column
+    profit_price_col = _find_header_column(workbook, income_ws, PROFIT_PRICE_HEADER_ALIASES)
+
+    for row_idx in range(income_data_start, income_ws.max_row + 1):
+        project_name = _resolve_cell_value(workbook, income_ws, row_idx, income_project_col)
+        if project_name is None:
+            continue
+        name_text = str(project_name).strip()
+        if not name_text:
+            continue
+
+        invest_value = _resolve_cell_value(workbook, income_ws, row_idx, income_invest_col)
+        invest_key = _investment_key(invest_value)
+        if invest_key is None:
+            continue
+
+        rate_value = _resolve_cell_value(workbook, income_ws, row_idx, income_rate_col)
+        rate_text = re.sub(r'\s+', '', _normalize_header(rate_value))
+
+        overview_items = _build_items(workbook, income_ws, row_idx, 2, overview_end_col)
+
+        if isinstance(profit_group_start_col, int) and profit_group_start_col >= 1:
+            group_size = 11
+            leaf_headers = _compose_multirow_headers(
+                workbook, income_ws, range(2, header_rows + 1),
+                profit_group_start_col, min(income_max_col, profit_group_start_col + group_size - 1)
+            )
+            if len(leaf_headers) < group_size:
+                leaf_headers.extend([f'列{profit_group_start_col + i}' for i in range(len(leaf_headers), group_size)])
+            profit_headers = ['电价(元/kWh)'] + leaf_headers[:group_size]
+
+            profit_rows = []
+            start_col = profit_group_start_col
+            while start_col <= income_max_col:
+                title = _resolve_cell_value(workbook, income_ws, 1, start_col)
+                price_value = _parse_price_from_group_title(title)
+                if price_value is None:
+                    break
+                values = []
+                for i in range(group_size):
+                    col = start_col + i
+                    if col <= income_max_col:
+                        values.append(_resolve_cell_value(workbook, income_ws, row_idx, col))
+                    else:
+                        values.append(None)
+                if not any(_has_meaningful_cell_value(v) for v in values):
+                    break
+                profit_rows.append([price_value] + values)
+                start_col += group_size
+        elif not isinstance(profit_price_col, int):
+            profit_headers = [item['header'] for item in _build_items(workbook, income_ws, 1, 14, 24)]
+            profit_row_1 = [_resolve_cell_value(workbook, income_ws, row_idx, col) for col in range(14, 25)]
+            profit_row_2 = [_resolve_cell_value(workbook, income_ws, row_idx, col) for col in range(25, 36)]
+            profit_rows = [profit_row_1, profit_row_2]
+        else:
+            group_size = 11
+            price_key = _normalize_header_key(PROFIT_PRICE_HEADER_ALIASES[0])
+            profit_headers = []
+            for i in range(group_size):
+                col = profit_price_col + i
+                if col <= income_max_col:
+                    profit_headers.append(_normalize_header(_resolve_cell_value(workbook, income_ws, 1, col)) or f'列{col}')
+                else:
+                    profit_headers.append(f'列{col}')
+
+            profit_rows = []
+            start_col = profit_price_col
+            while start_col <= income_max_col:
+                header_key = _normalize_header_key(_resolve_cell_value(workbook, income_ws, 1, start_col))
+                if header_key != price_key:
+                    break
+                price_value = _resolve_cell_value(workbook, income_ws, row_idx, start_col)
+                if not _has_meaningful_cell_value(price_value):
+                    break
+                row = []
+                for i in range(group_size):
+                    col = start_col + i
+                    if col <= income_max_col:
+                        row.append(_resolve_cell_value(workbook, income_ws, row_idx, col))
+                    else:
+                        row.append(None)
+                profit_rows.append(row)
+                start_col += group_size
+
+        income_entries.append({
+            'row': row_idx,
+            'raw_name': name_text,
+            'canonical_key': _canonical_project_key(name_text),
+            'investment_key': invest_key,
+            'investment_value': invest_value,
+            'limit_rate': rate_text,
+            'overview_items': overview_items,
+            'profit_headers': profit_headers,
+            'profit_rows': profit_rows,
+        })
+
+    return {'cost_entries': cost_entries, 'income_entries': income_entries}
+
+
+def _rewrite_home_metrics_project_name(items, project_name):
+    rows = items if isinstance(items, list) else []
+    out = []
+    name_keys = {_normalize_header_key(h) for h in PROJECT_NAME_HEADER_ALIASES}
+    for it in rows:
+        if isinstance(it, dict):
+            h = it.get('header')
+            if _normalize_header_key(h) in name_keys:
+                copy = dict(it)
+                copy['value'] = project_name
+                out.append(copy)
+                continue
+        out.append(it)
+    return out
+
 @import_bp.route('/excel', methods=['POST'])
 @jwt_required()
 def import_excel():
@@ -438,103 +696,248 @@ def import_excel():
     skipped_projects = []
     affected_regions = set()
 
+    user_id = int(get_jwt_identity())
     try:
-        projects = extract_template_projects(wb)
+        v2_entries = extract_template_v2_entries(wb)
     except ValueError as exc:
         return jsonify({'error': str(exc)}), 400
 
-    processed_projects = set()
+    if v2_entries and v2_entries.get('cost_entries'):
+        cost_entries = v2_entries.get('cost_entries') or []
+        income_entries = v2_entries.get('income_entries') or []
 
-    for project_data in projects:
-        project_name = project_data['name']
-        if project_name in processed_projects:
-            continue
-        processed_projects.add(project_name)
+        canonical_keys = [ce.get('canonical_key') for ce in cost_entries if ce.get('canonical_key')]
+        official_name_by_key = {}
+        for ce in cost_entries:
+            k = ce.get('canonical_key')
+            name = ce.get('official_name') or ce.get('raw_name') or ''
+            if not k:
+                continue
+            if not official_name_by_key.get(k) or len(name) > len(official_name_by_key[k]):
+                official_name_by_key[k] = name
 
-        existing_project = Project.query.filter_by(name=project_name).first()
+        income_by_key_inv = {}
+        for ie in income_entries:
+            mk = _best_match_canonical_key(ie.get('canonical_key'), official_name_by_key.keys())
+            if not mk:
+                continue
+            key = (mk, ie.get('investment_key'))
+            income_by_key_inv.setdefault(key, []).append(ie)
 
-        version_data = {
-            'template_source': '收益测算表+成本汇总表',
-            'home_metrics': project_data['overview'],
-            'profit_details': {
-                'headers': project_data['profit_headers'],
-                'rows': project_data['profit_rows']
-            },
-            'cost_details': project_data['cost']
-        }
-        location_raw = get_project_location_raw_from_home_metrics(project_data.get('overview'))
-        geo = classify_geo_location(location_raw)
-        level1 = str(geo.get('level1') or '').strip()
-        level2 = str(geo.get('level2') or '').strip()
-        if level1 and level2:
-            affected_regions.add((level1, level2))
+        existing_by_key = {}
+        for p in Project.query.all():
+            k = _canonical_project_key(p.name)
+            if not k:
+                continue
+            prev = existing_by_key.get(k)
+            if prev is None or len(str(p.name or '')) > len(str(prev.name or '')):
+                existing_by_key[k] = p
 
-        if existing_project:
-            incoming_fp = _fingerprint_data(version_data)
-            history_versions = ProjectVersion.query.filter_by(project_id=existing_project.id).all()
-            matched_version = None
-            max_version = 0
-            for history in history_versions:
-                if history.version and history.version > max_version:
-                    max_version = history.version
-                if history.data is None:
-                    continue
-                if _fingerprint_data(history.data) == incoming_fp:
-                    matched_version = history.version
-                    break
+        project_cache = {}
+        for ce in cost_entries:
+            mk = _best_match_canonical_key(ce.get('canonical_key'), official_name_by_key.keys()) or ce.get('canonical_key')
+            if not mk:
+                continue
+            if mk not in project_cache:
+                official_name = official_name_by_key.get(mk) or ce.get('official_name') or ce.get('raw_name') or ''
+                existing_project = existing_by_key.get(mk)
+                created_now = False
+                if existing_project:
+                    if official_name and len(official_name) > len(str(existing_project.name or '')):
+                        existing_project.name = official_name
+                    project = existing_project
+                else:
+                    project = Project(name=official_name, description='', created_by=user_id, current_version=0)
+                    db.session.add(project)
+                    db.session.flush()
+                    permission = ProjectPermission(project_id=project.id, user_id=user_id, permission='edit')
+                    db.session.add(permission)
+                    created_now = True
 
-            if matched_version is not None:
-                results.append({
-                    'name': project_name, 'action': '跳过(完全一致)',
-                    'version': matched_version
-                })
-                skipped_projects.append(f'{project_name}(v{matched_version})')
+                history_versions = ProjectVersion.query.filter_by(project_id=project.id).all()
+                max_version = 0
+                fp_map = {}
+                for history in history_versions:
+                    if history.version and history.version > max_version:
+                        max_version = history.version
+                    if history.data is None:
+                        continue
+                    fp_map[_fingerprint_data(history.data)] = history.version
+
+                next_version_base = max(max_version, project.current_version or 0)
+                project_cache[mk] = {
+                    'project': project,
+                    'created_now': created_now,
+                    'created_reported': False,
+                    'next_version_base': next_version_base,
+                    'fp_map': fp_map,
+                }
+
+            cache = project_cache[mk]
+            project = cache['project']
+            inv_key = ce.get('investment_key')
+            matched_incomes = sorted(income_by_key_inv.get((mk, inv_key), []), key=lambda x: x.get('row') or 0)
+            if not matched_incomes:
+                errors.append(f'未找到收益测算表匹配项：{project.name}(建设投资{inv_key})')
                 continue
 
-            next_version_base = max(max_version, existing_project.current_version or 0)
-            new_version_number = next_version_base + 1
-            existing_project.current_version = new_version_number
-            version = ProjectVersion(
-                project_id=existing_project.id,
-                version=new_version_number,
-                data=version_data,
-                created_by=int(get_jwt_identity())
-            )
-            db.session.add(version)
-            results.append({
-                'name': project_name, 'action': '新增版本',
-                'version': new_version_number
-            })
-            versioned_projects.append(f'{project_name}(v{new_version_number})')
-        else:
-            project = Project(
-                name=project_name,
-                description='',
-                created_by=int(get_jwt_identity())
-            )
-            db.session.add(project)
-            db.session.flush()
+            for ie in matched_incomes:
+                home_metrics = _rewrite_home_metrics_project_name(ie.get('overview_items'), project.name)
+                version_data = {
+                    'template_source': '收益测算表+成本汇总表',
+                    'home_metrics': home_metrics,
+                    'profit_details': {
+                        'headers': ie.get('profit_headers'),
+                        'rows': ie.get('profit_rows'),
+                    },
+                    'cost_details': ce.get('cost_items'),
+                }
 
-            version = ProjectVersion(
-                project_id=project.id,
-                version=1,
-                data=version_data,
-                created_by=int(get_jwt_identity())
-            )
-            db.session.add(version)
-            
-            permission = ProjectPermission(
-                project_id=project.id,
-                user_id=int(get_jwt_identity()),
-                permission='edit'
-            )
-            db.session.add(permission)
-            
-            results.append({
-                'name': project_name, 'action': '新建项目',
-                'version': 1
-            })
-            created_projects.append(f'{project_name}(v1)')
+                location_raw = get_project_location_raw_from_home_metrics(home_metrics)
+                geo = classify_geo_location(location_raw)
+                level1 = str(geo.get('level1') or '').strip()
+                level2 = str(geo.get('level2') or '').strip()
+                if level1 and level2:
+                    affected_regions.add((level1, level2))
+
+                incoming_fp = _fingerprint_data(version_data)
+                matched_version = cache['fp_map'].get(incoming_fp)
+                if matched_version is not None:
+                    results.append({
+                        'name': project.name,
+                        'action': '跳过(完全一致)',
+                        'version': matched_version,
+                        'investment': inv_key,
+                        'limit_rate': ie.get('limit_rate'),
+                    })
+                    skipped_projects.append(f'{project.name}(v{matched_version})')
+                    continue
+
+                cache['next_version_base'] += 1
+                new_version_number = cache['next_version_base']
+                project.current_version = new_version_number
+                version = ProjectVersion(
+                    project_id=project.id,
+                    version=new_version_number,
+                    data=version_data,
+                    created_by=user_id
+                )
+                db.session.add(version)
+                cache['fp_map'][incoming_fp] = new_version_number
+
+                if cache['created_now'] and not cache['created_reported']:
+                    action = '新建项目'
+                    cache['created_reported'] = True
+                    created_projects.append(f'{project.name}(v{new_version_number})')
+                else:
+                    action = '新增版本'
+                    versioned_projects.append(f'{project.name}(v{new_version_number})')
+
+                results.append({
+                    'name': project.name,
+                    'action': action,
+                    'version': new_version_number,
+                    'investment': inv_key,
+                    'limit_rate': ie.get('limit_rate'),
+                })
+    else:
+        try:
+            projects = extract_template_projects(wb)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+
+        processed_projects = set()
+
+        for project_data in projects:
+            project_name = project_data['name']
+            if project_name in processed_projects:
+                continue
+            processed_projects.add(project_name)
+
+            existing_project = Project.query.filter_by(name=project_name).first()
+
+            version_data = {
+                'template_source': '收益测算表+成本汇总表',
+                'home_metrics': project_data['overview'],
+                'profit_details': {
+                    'headers': project_data['profit_headers'],
+                    'rows': project_data['profit_rows']
+                },
+                'cost_details': project_data['cost']
+            }
+            location_raw = get_project_location_raw_from_home_metrics(project_data.get('overview'))
+            geo = classify_geo_location(location_raw)
+            level1 = str(geo.get('level1') or '').strip()
+            level2 = str(geo.get('level2') or '').strip()
+            if level1 and level2:
+                affected_regions.add((level1, level2))
+
+            if existing_project:
+                incoming_fp = _fingerprint_data(version_data)
+                history_versions = ProjectVersion.query.filter_by(project_id=existing_project.id).all()
+                matched_version = None
+                max_version = 0
+                for history in history_versions:
+                    if history.version and history.version > max_version:
+                        max_version = history.version
+                    if history.data is None:
+                        continue
+                    if _fingerprint_data(history.data) == incoming_fp:
+                        matched_version = history.version
+                        break
+
+                if matched_version is not None:
+                    results.append({
+                        'name': project_name, 'action': '跳过(完全一致)',
+                        'version': matched_version
+                    })
+                    skipped_projects.append(f'{project_name}(v{matched_version})')
+                    continue
+
+                next_version_base = max(max_version, existing_project.current_version or 0)
+                new_version_number = next_version_base + 1
+                existing_project.current_version = new_version_number
+                version = ProjectVersion(
+                    project_id=existing_project.id,
+                    version=new_version_number,
+                    data=version_data,
+                    created_by=user_id
+                )
+                db.session.add(version)
+                results.append({
+                    'name': project_name, 'action': '新增版本',
+                    'version': new_version_number
+                })
+                versioned_projects.append(f'{project_name}(v{new_version_number})')
+            else:
+                project = Project(
+                    name=project_name,
+                    description='',
+                    created_by=user_id
+                )
+                db.session.add(project)
+                db.session.flush()
+
+                version = ProjectVersion(
+                    project_id=project.id,
+                    version=1,
+                    data=version_data,
+                    created_by=user_id
+                )
+                db.session.add(version)
+
+                permission = ProjectPermission(
+                    project_id=project.id,
+                    user_id=user_id,
+                    permission='edit'
+                )
+                db.session.add(permission)
+
+                results.append({
+                    'name': project_name, 'action': '新建项目',
+                    'version': 1
+                })
+                created_projects.append(f'{project_name}(v1)')
     
     db.session.commit()
     if affected_regions:
@@ -580,6 +983,50 @@ def preview_excel():
     
     file = request.files['file']
     wb = load_workbook(file, data_only=True)
+
+    try:
+        v2_entries = extract_template_v2_entries(wb)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
+    if v2_entries and v2_entries.get('cost_entries'):
+        cost_entries = v2_entries.get('cost_entries') or []
+        income_entries = v2_entries.get('income_entries') or []
+        official_name_by_key = {}
+        for ce in cost_entries:
+            k = ce.get('canonical_key')
+            name = ce.get('official_name') or ce.get('raw_name') or ''
+            if not k:
+                continue
+            if not official_name_by_key.get(k) or len(name) > len(official_name_by_key[k]):
+                official_name_by_key[k] = name
+
+        income_by_key_inv = {}
+        for ie in income_entries:
+            mk = _best_match_canonical_key(ie.get('canonical_key'), official_name_by_key.keys())
+            if not mk:
+                continue
+            income_by_key_inv.setdefault((mk, ie.get('investment_key')), []).append(ie)
+
+        headers = ['项目名称', '建设投资（万元）', '匹配收益条数', '限电率摘要']
+        data = []
+        for ce in cost_entries[:10]:
+            mk = _best_match_canonical_key(ce.get('canonical_key'), official_name_by_key.keys()) or ce.get('canonical_key')
+            name = official_name_by_key.get(mk) or ce.get('official_name') or ce.get('raw_name')
+            inv_key = ce.get('investment_key')
+            matches = sorted(income_by_key_inv.get((mk, inv_key), []), key=lambda x: x.get('row') or 0)
+            rates = []
+            for m in matches:
+                r = str(m.get('limit_rate') or '').strip()
+                if r and r not in rates:
+                    rates.append(r)
+            data.append({
+                '项目名称': name,
+                '建设投资（万元）': inv_key,
+                '匹配收益条数': len(matches),
+                '限电率摘要': '、'.join(rates),
+            })
+        return jsonify({'headers': headers, 'data': data})
 
     try:
         projects = extract_template_projects(wb)

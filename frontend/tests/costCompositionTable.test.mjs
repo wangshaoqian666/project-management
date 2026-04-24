@@ -136,6 +136,15 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
 
 {
   const rows = buildCostCompositionTableRows({
+    costDetails: [{ header: '风机（万元）', value: 20741 }],
+    homeMetrics: [{ header: '项目容量（万千瓦）', value: '13.02万千瓦' }]
+  })
+  const wind = rows.find((r) => r.item === '风机')
+  assert.equal(wind.qty, 13.02)
+}
+
+{
+  const rows = buildCostCompositionTableRows({
     costDetails: [
       { header: '新建道路（KM）', value: 22 },
       { header: '改造道路(kM)', value: 3.5 },
@@ -163,4 +172,3 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
   const kwTotal = rows.find((r) => r.item === '单位千瓦造价（元/kW）')
   assert.equal(kwTotal.totalWan, null)
 }
-
