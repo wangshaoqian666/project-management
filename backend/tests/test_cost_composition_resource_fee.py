@@ -19,15 +19,29 @@ class CostCompositionResourceFeeTestCase(unittest.TestCase):
         items = [r.get('item') for r in rows if r.get('rowType') == 'item']
 
         self.assertIn('资源费', items)
+        self.assertIn('汇集站分摊费', items)
+        self.assertIn('外线分摊费', items)
         self.assertIn('清障', items)
         self.assertIn('不可预见费', items)
-        self.assertLess(items.index('清障'), items.index('资源费'))
-        self.assertLess(items.index('资源费'), items.index('不可预见费'))
+        self.assertLess(items.index('清障'), items.index('不可预见费'))
+        self.assertLess(items.index('不可预见费'), items.index('汇集站分摊费'))
+        self.assertLess(items.index('汇集站分摊费'), items.index('外线分摊费'))
+        self.assertLess(items.index('外线分摊费'), items.index('资源费'))
 
         rf = next((r for r in rows if r.get('item') == '资源费'), None)
         self.assertIsNotNone(rf)
         self.assertEqual(0, rf.get('totalWan'))
         self.assertEqual(0, rf.get('kwIndicatorYuanPerKw'))
+
+        hub = next((r for r in rows if r.get('item') == '汇集站分摊费'), None)
+        self.assertIsNotNone(hub)
+        self.assertEqual(0, hub.get('totalWan'))
+        self.assertEqual(0, hub.get('kwIndicatorYuanPerKw'))
+
+        outline = next((r for r in rows if r.get('item') == '外线分摊费'), None)
+        self.assertIsNotNone(outline)
+        self.assertEqual(0, outline.get('totalWan'))
+        self.assertEqual(0, outline.get('kwIndicatorYuanPerKw'))
 
     def test_total_wan_uses_item_sum_including_resource_fee(self):
         home_metrics = [

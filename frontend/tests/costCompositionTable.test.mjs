@@ -79,22 +79,36 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
     ]
   })
 
+  const items = rows.filter((r) => r.rowType === 'item').map((r) => r.item)
+  assert.ok(items.includes('清障'))
+  assert.ok(items.includes('汇集站分摊费'))
+  assert.ok(items.includes('外线分摊费'))
+  assert.ok(items.includes('资源费'))
+  assert.ok(items.includes('不可预见费'))
+  assert.ok(items.indexOf('清障') < items.indexOf('不可预见费'))
+  assert.ok(items.indexOf('不可预见费') < items.indexOf('汇集站分摊费'))
+  assert.ok(items.indexOf('汇集站分摊费') < items.indexOf('外线分摊费'))
+  assert.ok(items.indexOf('外线分摊费') < items.indexOf('资源费'))
+
+  const hub = rows.find((r) => r.item === '汇集站分摊费')
+  assert.ok(hub)
+  assert.equal(hub.totalWan, 0)
+
+  const outline = rows.find((r) => r.item === '外线分摊费')
+  assert.ok(outline)
+  assert.equal(outline.totalWan, 0)
+
   const rf = rows.find((r) => r.item === '资源费')
   assert.ok(rf)
   assert.equal(rf.totalWan, 0)
-
-  const items = rows.filter((r) => r.rowType === 'item').map((r) => r.item)
-  assert.ok(items.includes('清障'))
-  assert.ok(items.includes('资源费'))
-  assert.ok(items.includes('不可预见费'))
-  assert.ok(items.indexOf('清障') < items.indexOf('资源费'))
-  assert.ok(items.indexOf('资源费') < items.indexOf('不可预见费'))
 }
 
 {
   const rows = buildCostCompositionTableRows({
     costDetails: [
       { header: '清障（万元）', value: 100 },
+      { header: '汇集站分摊费（万元）', value: 10 },
+      { header: '外线分摊费（万元）', value: 20 },
       { header: '资源费（万元）', value: 500 },
       { header: '不可预见费（万元）', value: 200 },
       { header: '建设投资（万元）', value: 1000 }
@@ -103,7 +117,7 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
   })
 
   const total = rows.find((r) => r.item === '合计')
-  assert.equal(total.totalWan, 800)
+  assert.equal(total.totalWan, 830)
 }
 
 {

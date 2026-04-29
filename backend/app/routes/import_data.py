@@ -32,6 +32,8 @@ def _normalize_header_key(value):
 
 
 RESOURCE_FEE_HEADER = '资源费（万元）'
+HUB_STATION_APPORTION_FEE_HEADER = '汇集站分摊费（万元）'
+OUTLINE_APPORTION_FEE_HEADER = '外线分摊费（万元）'
 REMARK_HEADER = '备注'
 PROFIT_PRICE_HEADER_ALIASES = [
     '电价(元/kWh)',
@@ -57,6 +59,12 @@ COST_HEADER_ALIAS_MAP = _make_alias_map([
     ('资源费（万元）', RESOURCE_FEE_HEADER),
     ('资源费(万元)', RESOURCE_FEE_HEADER),
     ('资源费', RESOURCE_FEE_HEADER),
+    ('汇集站分摊费（万元）', HUB_STATION_APPORTION_FEE_HEADER),
+    ('汇集站分摊费(万元)', HUB_STATION_APPORTION_FEE_HEADER),
+    ('汇集站分摊费', HUB_STATION_APPORTION_FEE_HEADER),
+    ('外线分摊费（万元）', OUTLINE_APPORTION_FEE_HEADER),
+    ('外线分摊费(万元)', OUTLINE_APPORTION_FEE_HEADER),
+    ('外线分摊费', OUTLINE_APPORTION_FEE_HEADER),
     ('备注', REMARK_HEADER),
 ])
 
@@ -95,7 +103,7 @@ def _fingerprint_data(data):
         'template_source': base.get('template_source'),
         'home_metrics': base.get('home_metrics'),
         'profit_details': base.get('profit_details'),
-        'cost_details': base.get('cost_details'),
+        'cost_details': _normalize_cost_details_items(base.get('cost_details')),
     }
 
     remark_key = _normalize_header_key(REMARK_HEADER)
@@ -316,25 +324,64 @@ def _find_header_column(workbook, ws, header_name):
     return None
 
 
-def _ensure_resource_fee_before_remark(cost_items):
+def _normalize_cost_details_items(cost_items):
     rows = cost_items if isinstance(cost_items, list) else []
-    out = []
-    has_resource = False
-    remark_idx = None
+    resource_key = _normalize_header_key(RESOURCE_FEE_HEADER)
+    hub_key = _normalize_header_key(HUB_STATION_APPORTION_FEE_HEADER)
+    outline_key = _normalize_header_key(OUTLINE_APPORTION_FEE_HEADER)
+    remark_key = _normalize_header_key(REMARK_HEADER)
+    unseen_keys = {
+        _normalize_header_key('不可预见费（万元）'),
+        _normalize_header_key('不可预见费'),
+        _normalize_header_key('不可预计费（万元）'),
+        _normalize_header_key('不可预计费'),
+    }
+
+    preserved = []
+    picked = {}
     for it in rows:
-        header = it.get('header') if isinstance(it, dict) else None
+        if not isinstance(it, dict):
+            preserved.append(it)
+            continue
+        header = it.get('header')
         key = _normalize_header_key(header)
-        if key == _normalize_header_key(RESOURCE_FEE_HEADER):
-            has_resource = True
-        if remark_idx is None and key == _normalize_header_key(REMARK_HEADER):
-            remark_idx = len(out)
-        out.append(it)
-    if not has_resource:
-        item = {'header': RESOURCE_FEE_HEADER, 'value': 0}
-        if remark_idx is None:
-            out.append(item)
-        else:
-            out.insert(remark_idx, item)
+        if key in (hub_key, outline_key, resource_key):
+            if key not in picked:
+                picked[key] = it
+            continue
+        preserved.append(it)
+
+    remark_idx = None
+    unseen_idx = None
+    for idx, it in enumerate(preserved):
+        if not isinstance(it, dict):
+            continue
+        key = _normalize_header_key(it.get('header'))
+        if remark_idx is None and key == remark_key:
+            remark_idx = idx
+        if unseen_idx is None and key in unseen_keys:
+            unseen_idx = idx
+
+    insert_at = (unseen_idx + 1) if unseen_idx is not None else (remark_idx if remark_idx is not None else len(preserved))
+    if remark_idx is not None:
+        insert_at = min(insert_at, remark_idx)
+
+    def _picked_or_default(key, header_text):
+        src = picked.get(key)
+        if isinstance(src, dict):
+            out = dict(src)
+            out['header'] = header_text
+            return out
+        return {'header': header_text, 'value': 0}
+
+    inserts = [
+        _picked_or_default(hub_key, HUB_STATION_APPORTION_FEE_HEADER),
+        _picked_or_default(outline_key, OUTLINE_APPORTION_FEE_HEADER),
+        _picked_or_default(resource_key, RESOURCE_FEE_HEADER),
+    ]
+
+    out = list(preserved)
+    out[insert_at:insert_at] = inserts
     return out
 
 
@@ -482,7 +529,7 @@ def extract_template_projects(workbook):
                 'header': _canonicalize_cost_header(_resolve_cell_value(workbook, cost_ws, 1, col)) or f'列{col}',
                 'value': None
             } for col in range(cost_start_col, cost_end_col + 1)]
-        cost_items = _ensure_resource_fee_before_remark(cost_items)
+        cost_items = _normalize_cost_details_items(cost_items)
 
         projects.append({
             'name': name_text,
@@ -539,7 +586,7 @@ def extract_template_v2_entries(workbook):
             workbook, cost_ws, row_idx, cost_start_col, cost_end_col,
             header_transform=_canonicalize_cost_header
         )
-        cost_items = _ensure_resource_fee_before_remark(cost_items)
+        cost_items = _normalize_cost_details_items(cost_items)
 
         cost_entries.append({
             'row': row_idx,

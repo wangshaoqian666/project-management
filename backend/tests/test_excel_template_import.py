@@ -82,10 +82,12 @@ class ExcelTemplateImportTests(unittest.TestCase):
         self.assertEqual('A-利润2-1', project_a['profit_rows'][1][0])
         self.assertEqual('A-利润2-11', project_a['profit_rows'][1][-1])
 
-        self.assertEqual(32, len(project_a['cost']))
+        self.assertEqual(34, len(project_a['cost']))
         self.assertEqual('A-成本-11', project_a['cost'][0]['value'])
         self.assertEqual('A-成本-42', project_a['cost'][-1]['value'])
         self.assertTrue(any(item.get('header') == '资源费（万元）' for item in project_a['cost']))
+        self.assertTrue(any(item.get('header') == '汇集站分摊费（万元）' for item in project_a['cost']))
+        self.assertTrue(any(item.get('header') == '外线分摊费（万元）' for item in project_a['cost']))
 
     def test_missing_cost_row_returns_empty_cost_values(self):
         wb = self._build_workbook()
@@ -95,8 +97,12 @@ class ExcelTemplateImportTests(unittest.TestCase):
         projects = extract_template_projects(wb)
         project_a = projects[0]
         self.assertEqual('项目A', project_a['name'])
-        self.assertEqual(32, len(project_a['cost']))
-        self.assertTrue(all(item['value'] is None for item in project_a['cost']))
+        self.assertEqual(34, len(project_a['cost']))
+        for it in project_a['cost']:
+            if it.get('header') in ('汇集站分摊费（万元）', '外线分摊费（万元）'):
+                self.assertEqual(0, it.get('value'))
+            else:
+                self.assertIsNone(it.get('value'))
 
     def test_formula_headers_can_resolve_project_name(self):
         wb = self._build_workbook()

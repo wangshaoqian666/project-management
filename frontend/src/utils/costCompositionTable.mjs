@@ -78,6 +78,8 @@ const COST_TOTAL_HEADER_MAP = {
   外送线路: ['外送（万元）', '外送', '外送线路（万元）', '外送线路'],
   清障: ['清障（万元）', '清障'],
   资源费: ['资源费（万元）', '资源费(万元)', '资源费'],
+  汇集站分摊费: ['汇集站分摊费（万元）', '汇集站分摊费(万元)', '汇集站分摊费'],
+  外线分摊费: ['外线分摊费（万元）', '外线分摊费(万元)', '外线分摊费'],
   不可预见费: ['不可预计费', '不可预计费（万元）', '不可预见费', '不可预见费（万元）'],
   合计: ['建设投资（万元）', '建设投资', '合计']
 }
@@ -146,8 +148,10 @@ const COST_ROW_DEFS = [
   { item: '监理费', unit: '项' },
   { item: '外送线路', unit: 'km' },
   { item: '清障', unit: '项' },
-  { item: '资源费', unit: '项' },
-  { item: '不可预见费', unit: '项' }
+  { item: '不可预见费', unit: '项' },
+  { item: '汇集站分摊费', unit: '项' },
+  { item: '外线分摊费', unit: '项' },
+  { item: '资源费', unit: '项' }
 ]
 
 const buildBaseRow = ({
@@ -194,7 +198,7 @@ export function buildCostCompositionTableRows({ costDetails, homeMetrics, remark
 
   const itemRows = COST_ROW_DEFS.map(({ item, unit }) => {
     let totalWan = pickCostTotalWan(costDetails, item)
-    if (item === '资源费' && totalWan === null) totalWan = 0
+    if ((item === '资源费' || item === '汇集站分摊费' || item === '外线分摊费') && totalWan === null) totalWan = 0
     let qty = null
     if (unit === '项' || unit === '站') qty = 1
     if (item === '风机') qty = capacity

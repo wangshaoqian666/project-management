@@ -58,8 +58,12 @@ class GetProjectResourceFeeDefaultTestCase(unittest.TestCase):
         payload = res.get_json()
 
         latest_headers = [it.get('header') for it in payload.get('cost_details') or []]
+        self.assertIn('汇集站分摊费（万元）', latest_headers)
+        self.assertIn('外线分摊费（万元）', latest_headers)
         self.assertIn('资源费（万元）', latest_headers)
         self.assertIn('备注', latest_headers)
+        self.assertLess(latest_headers.index('汇集站分摊费（万元）'), latest_headers.index('外线分摊费（万元）'))
+        self.assertLess(latest_headers.index('外线分摊费（万元）'), latest_headers.index('资源费（万元）'))
         self.assertLess(latest_headers.index('资源费（万元）'), latest_headers.index('备注'))
 
         versions = payload.get('versions') or []
@@ -67,13 +71,25 @@ class GetProjectResourceFeeDefaultTestCase(unittest.TestCase):
         v1 = versions[0]
         v1_cost = (((v1.get('data') or {}).get('cost_details')) or [])
         v1_headers = [it.get('header') for it in v1_cost]
+        self.assertIn('汇集站分摊费（万元）', v1_headers)
+        self.assertIn('外线分摊费（万元）', v1_headers)
         self.assertIn('资源费（万元）', v1_headers)
         self.assertIn('备注', v1_headers)
+        self.assertLess(v1_headers.index('汇集站分摊费（万元）'), v1_headers.index('外线分摊费（万元）'))
+        self.assertLess(v1_headers.index('外线分摊费（万元）'), v1_headers.index('资源费（万元）'))
         self.assertLess(v1_headers.index('资源费（万元）'), v1_headers.index('备注'))
 
         inserted = next((it for it in v1_cost if it.get('header') == '资源费（万元）'), None)
         self.assertIsNotNone(inserted)
         self.assertEqual(0, inserted.get('value'))
+
+        hub = next((it for it in v1_cost if it.get('header') == '汇集站分摊费（万元）'), None)
+        self.assertIsNotNone(hub)
+        self.assertEqual(0, hub.get('value'))
+
+        outline = next((it for it in v1_cost if it.get('header') == '外线分摊费（万元）'), None)
+        self.assertIsNotNone(outline)
+        self.assertEqual(0, outline.get('value'))
 
 
 if __name__ == '__main__':

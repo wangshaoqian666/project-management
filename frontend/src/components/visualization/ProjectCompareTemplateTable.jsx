@@ -206,8 +206,10 @@ const COST_ROWS = [
   { key: 'supervise', label: '监理费', unit: '项' },
   { key: 'out_line', label: '外送线路', unit: 'km' },
   { key: 'cleanup', label: '清障', unit: '项' },
-  { key: 'resource_fee', label: '资源费', unit: '项' },
   { key: 'contingency', label: '不可预见费', unit: '项' },
+  { key: 'hub_apportion', label: '汇集站分摊费', unit: '项' },
+  { key: 'outline_apportion', label: '外线分摊费', unit: '项' },
+  { key: 'resource_fee', label: '资源费', unit: '项' },
   { key: 'total', label: '合计', unit: '' },
   { key: 'unit_kw_cost', label: '单位千瓦造价（元/kW）', unit: '' },
   { key: 'unit_kw_cost_wo_turbine', label: '去除风机单位千瓦造价（元/kW）', unit: '' }
@@ -236,6 +238,8 @@ const COST_KEY_TO_ITEM = {
   cleanup: '清障',
   resource_fee: '资源费',
   contingency: '不可预见费',
+  hub_apportion: '汇集站分摊费',
+  outline_apportion: '外线分摊费',
   total: '合计',
   unit_kw_cost: '单位千瓦造价（元/kW）',
   unit_kw_cost_wo_turbine: '去除风机单位千瓦造价（元/kW）'
