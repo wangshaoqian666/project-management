@@ -707,39 +707,6 @@ function ProjectDetail() {
   ]
 
   tabsItems.push({
-    key: 'profit_detail',
-    label: '销售利润测算详情',
-    children: (
-      <Card>
-        <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 600 }}>销售利润测算详情</div>
-          {exportMode === 'profit' ? (
-            <Space>
-              <span style={{ color: '#1890ff' }}>已选 {getSelectedCount()} 项</span>
-              <Button size="small" onClick={cancelExportMode}>取消</Button>
-              <Button type="primary" size="small" icon={<DownloadOutlined />} onClick={handleExport} loading={loading}>确认导出</Button>
-            </Space>
-          ) : (
-            <Button type="primary" size="small" icon={<DownloadOutlined />} onClick={() => startExportMode('profit')}>导出数据</Button>
-          )}
-        </div>
-        <Table
-          columns={profitDetailColumns}
-          dataSource={profitDetailDataSource}
-          components={{ header: { cell: ResizableHeaderCell } }}
-          className={PROJECT_DETAIL_COMPACT_TABLE_CLASS}
-          loading={loading}
-          size="small"
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          tableLayout="fixed"
-          locale={{ emptyText: '暂无利润测算数据' }}
-        />
-      </Card>
-    )
-  })
-
-  tabsItems.push({
     key: 'cost_detail',
     label: '项目分项成本详情',
     children: (
@@ -767,6 +734,39 @@ function ProjectDetail() {
           scroll={{ x: 'max-content' }}
           tableLayout="fixed"
           locale={{ emptyText: '暂无项目分项成本数据' }}
+        />
+      </Card>
+    )
+  })
+
+  tabsItems.push({
+    key: 'profit_detail',
+    label: '销售利润测算详情',
+    children: (
+      <Card>
+        <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ fontWeight: 600 }}>销售利润测算详情</div>
+          {exportMode === 'profit' ? (
+            <Space>
+              <span style={{ color: '#1890ff' }}>已选 {getSelectedCount()} 项</span>
+              <Button size="small" onClick={cancelExportMode}>取消</Button>
+              <Button type="primary" size="small" icon={<DownloadOutlined />} onClick={handleExport} loading={loading}>确认导出</Button>
+            </Space>
+          ) : (
+            <Button type="primary" size="small" icon={<DownloadOutlined />} onClick={() => startExportMode('profit')}>导出数据</Button>
+          )}
+        </div>
+        <Table
+          columns={profitDetailColumns}
+          dataSource={profitDetailDataSource}
+          components={{ header: { cell: ResizableHeaderCell } }}
+          className={PROJECT_DETAIL_COMPACT_TABLE_CLASS}
+          loading={loading}
+          size="small"
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          tableLayout="fixed"
+          locale={{ emptyText: '暂无利润测算数据' }}
         />
       </Card>
     )
