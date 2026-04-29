@@ -527,6 +527,24 @@ function VersionDiffTemplateTable({
   const baseProfitInfo = useMemo(() => buildProfitInfo(baseRow), [baseRow])
   const targetProfitInfo = useMemo(() => buildProfitInfo(targetRow), [targetRow])
 
+  const showP5ProfitRows = useMemo(() => {
+    const baseIdx = baseProfitInfo?.idx
+    const targetIdx = targetProfitInfo?.idx
+    return (
+      (baseIdx?.p5_price ?? -1) >= 0 ||
+      (baseIdx?.p5_profit ?? -1) >= 0 ||
+      (baseIdx?.p5_unit_price ?? -1) >= 0 ||
+      (targetIdx?.p5_price ?? -1) >= 0 ||
+      (targetIdx?.p5_profit ?? -1) >= 0 ||
+      (targetIdx?.p5_unit_price ?? -1) >= 0
+    )
+  }, [baseProfitInfo, targetProfitInfo])
+
+  const profitRowsToRender = useMemo(() => {
+    if (showP5ProfitRows) return PROFIT_ROWS
+    return PROFIT_ROWS.filter((r) => !String(r?.key ?? '').startsWith('p5_'))
+  }, [showP5ProfitRows])
+
   const tierKeys = useMemo(() => {
     const set = new Set()
     baseProfitInfo.tierKeys.forEach((k) => set.add(k))
@@ -1054,7 +1072,7 @@ function VersionDiffTemplateTable({
   const buildProfitBlock = (mode) => {
     const tierCount = priceHeaders.length
     const colCount = 3 + tierCount * 2
-    const totalRows = PROFIT_ROWS.length + 2
+    const totalRows = profitRowsToRender.length + 2
     const widths = [rcColWidths[0], rcColWidths[1], rcColWidths[2], ...profitColWidths.slice(0, tierCount * 2)]
     const rowsArr = Array.from({ length: totalRows }, () => Array.from({ length: colCount }, () => makeCell(null)))
     const merges = []
@@ -1080,7 +1098,7 @@ function VersionDiffTemplateTable({
       rowsArr[1][targetStart - 1 + i] = makeCell(h)
     })
 
-    PROFIT_ROWS.forEach((r, idx) => {
+    profitRowsToRender.forEach((r, idx) => {
       const rowNo = 3 + idx
       rowsArr[rowNo - 1][1] = makeCell(r.label)
       rowsArr[rowNo - 1][2] = makeCell(r.unit)
@@ -1969,7 +1987,7 @@ function VersionDiffTemplateTable({
                 </th>
               ))}
             </tr>
-            {PROFIT_ROWS.map((r) => (
+            {profitRowsToRender.map((r) => (
               <tr key={r.key}>
                 <td
                   className={`vdtt-left${exportMode === 'custom' ? ' vdtt-row-batch' : ''}`}

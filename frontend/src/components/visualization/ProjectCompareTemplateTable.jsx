@@ -641,6 +641,23 @@ function ProjectCompareTemplateTable({
     [targetRow, profitInfos]
   )
 
+  const showP5ProfitRows = useMemo(() => {
+    let ok = false
+    profitInfos.forEach((info) => {
+      if (ok) return
+      const idx = info?.idx
+      if ((idx?.p5_price ?? -1) >= 0) ok = true
+      else if ((idx?.p5_profit ?? -1) >= 0) ok = true
+      else if ((idx?.p5_unit_price ?? -1) >= 0) ok = true
+    })
+    return ok
+  }, [profitInfos])
+
+  const profitRowsToRender = useMemo(() => {
+    if (showP5ProfitRows) return PROFIT_ROWS
+    return PROFIT_ROWS.filter((r) => !String(r?.key ?? '').startsWith('p5_'))
+  }, [showP5ProfitRows])
+
   const rateGroupTitle = useMemo(() => {
     const baseLabel = rateBaseProjectId ? projectLabelMap?.get(rateBaseProjectId) || String(rateBaseProjectId) : '项目（基准）'
     const targetLabel = rateTargetProjectId
@@ -1062,7 +1079,7 @@ function ProjectCompareTemplateTable({
     const tierCount = tierKeys.length
     const exportColWidths = colWidthsProfit.slice(0, Math.max(0, colWidthsProfit.length - tierCount))
     const colCount = exportColWidths.length
-    const totalRows = PROFIT_ROWS.length + 2
+    const totalRows = profitRowsToRender.length + 2
     const rowsArr = Array.from({ length: totalRows }, () => Array.from({ length: colCount }, () => makeCell(null)))
     const merges = []
 
@@ -1109,7 +1126,7 @@ function ProjectCompareTemplateTable({
       return toNumberLoose(rowArr?.[idx2])
     }
 
-    PROFIT_ROWS.forEach((r, idx) => {
+    profitRowsToRender.forEach((r, idx) => {
       const rowNo = 3 + idx
       rowsArr[rowNo - 1][1] = makeCell(r.label)
       rowsArr[rowNo - 1][2] = makeCell(r.unit)
@@ -1938,7 +1955,7 @@ function ProjectCompareTemplateTable({
                 </th>
               ))}
             </tr>
-            {PROFIT_ROWS.map((r) => (
+            {profitRowsToRender.map((r) => (
               <tr key={r.key}>
                 <td
                   className={`vdtt-left${exportMode === 'custom' ? ' vdtt-row-batch' : ''}`}

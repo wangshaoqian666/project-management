@@ -37,6 +37,24 @@ import { buildProfitHeaderIndexMap } from '../src/utils/profitHeaderMapping.mjs'
 {
   const headers = [
     '电价(元/kWh)',
+    '全投资后收益率(%)',
+    '资本金收益率(%)',
+    '5.5%反算-销售价格（万元）',
+    '5.5%反算-销售利润（万元）',
+    '5.5%反算-销售单价（元/kW）'
+  ]
+  const idx = buildProfitHeaderIndexMap(headers)
+  assert.equal(idx.p55_price, 3)
+  assert.equal(idx.p55_profit, 4)
+  assert.equal(idx.p55_unit_price, 5)
+  assert.equal(idx.p5_price, -1)
+  assert.equal(idx.p5_profit, -1)
+  assert.equal(idx.p5_unit_price, -1)
+}
+
+{
+  const headers = [
+    '电价(元/kWh)',
     '7%反算 - 销售价格（万元）',
     '7%反算 — 销售利润（万元）',
     '7%反算－销售单价（元/kw）'

@@ -43,6 +43,24 @@ const findNextIncludesIndex = ({ headers, startIdx, includesText }) => {
   return -1
 }
 
+const escapeRegExp = (s) => String(s ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const findHeaderIndexByPercentAndKeywords = ({ headers, pct, keywords }) => {
+  const hs = Array.isArray(headers) ? headers : []
+  const pctNorm = normalizeHeader(pct)
+  if (!pctNorm) return -1
+  const re = new RegExp(`(^|[^0-9.])${escapeRegExp(pctNorm)}`)
+  const ks = (Array.isArray(keywords) ? keywords : [keywords]).map(normalizeHeader).filter(Boolean)
+  for (let i = 0; i < hs.length; i += 1) {
+    const h = normalizeHeader(hs[i])
+    if (!h) continue
+    if (!re.test(h)) continue
+    if (ks.length && !ks.every((k) => h.includes(k))) continue
+    return i
+  }
+  return -1
+}
+
 const buildPercentProfitIdx = (headers, pct) => {
   const priceIdxNew = findHeaderIndex({
     headers,
@@ -54,14 +72,19 @@ const buildPercentProfitIdx = (headers, pct) => {
       `${pct}反算销售价格(万元)`,
       `${pct}反算销售价格`
     ],
-    fallbackKeywords: [pct, '销售价格']
+    fallbackKeywords: []
   })
   const priceIdxLegacy = findHeaderIndex({
     headers,
     candidates: [`${pct}反算售价（万元）`, `${pct}反算售价(万元)`, `${pct}反算售价`],
-    fallbackKeywords: [pct, '反算售价']
+    fallbackKeywords: []
   })
-  const priceIdx = priceIdxNew >= 0 ? priceIdxNew : priceIdxLegacy
+  const priceIdx =
+    priceIdxNew >= 0
+      ? priceIdxNew
+      : priceIdxLegacy >= 0
+        ? priceIdxLegacy
+        : findHeaderIndexByPercentAndKeywords({ headers, pct, keywords: ['销售价格'] })
 
   const profitIdxNew = findHeaderIndex({
     headers,
@@ -73,7 +96,7 @@ const buildPercentProfitIdx = (headers, pct) => {
       `${pct}反算销售利润(万元)`,
       `${pct}反算销售利润`
     ],
-    fallbackKeywords: [pct, '销售利润']
+    fallbackKeywords: []
   })
   const profitIdxLegacy = findHeaderIndex({
     headers,
@@ -83,7 +106,13 @@ const buildPercentProfitIdx = (headers, pct) => {
   const profitIdxFromScan =
     priceIdx >= 0 ? findNextIncludesIndex({ headers, startIdx: priceIdx, includesText: '销售利润' }) : -1
   const profitIdx =
-    profitIdxNew >= 0 ? profitIdxNew : profitIdxLegacy >= 0 ? profitIdxLegacy : profitIdxFromScan
+    profitIdxNew >= 0
+      ? profitIdxNew
+      : profitIdxLegacy >= 0
+        ? profitIdxLegacy
+        : profitIdxFromScan >= 0
+          ? profitIdxFromScan
+          : findHeaderIndexByPercentAndKeywords({ headers, pct, keywords: ['销售利润'] })
 
   const unitPriceIdx = findHeaderIndex({
     headers,
@@ -99,10 +128,12 @@ const buildPercentProfitIdx = (headers, pct) => {
       `${pct}反算销售单价(元/kw)`,
       `${pct}反算销售单价`
     ],
-    fallbackKeywords: [pct, '销售单价']
+    fallbackKeywords: []
   })
+  const unitPriceIdx2 =
+    unitPriceIdx >= 0 ? unitPriceIdx : findHeaderIndexByPercentAndKeywords({ headers, pct, keywords: ['销售单价'] })
 
-  return { priceIdx, profitIdx, unitPriceIdx }
+  return { priceIdx, profitIdx, unitPriceIdx: unitPriceIdx2 }
 }
 
 export const buildProfitHeaderIndexMap = (headers) => {
