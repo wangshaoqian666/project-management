@@ -119,6 +119,10 @@ code {
   table-layout: fixed;
 }
 
+.vdtt-single-table {
+  min-width: 0;
+}
+
 .vdtt-table + .vdtt-table {
   margin-top: -1px;
 }

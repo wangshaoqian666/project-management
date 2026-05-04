@@ -167,7 +167,6 @@ function DashboardVisualization({ embedded = false }) {
   const [versionIds, setVersionIds] = useState([])
   const [selectedProjects, setSelectedProjects] = useState([])
   const [singleVersion, setSingleVersion] = useState(null)
-  const [metricGroup, setMetricGroup] = useState('cost')
   const [versionMetricKeys, setVersionMetricKeys] = useState([])
   const [versionMetricCatalog, setVersionMetricCatalog] = useState(null)
   const [metricCatalogLoading, setMetricCatalogLoading] = useState(false)
@@ -987,22 +986,8 @@ function DashboardVisualization({ embedded = false }) {
                   </Row>
                   <Row gutter={8}>
                     <Col flex="auto">
-                      <Select
-                        value={metricGroup}
-                        onChange={(v) => {
-                          setMetricGroup(v)
-                          setSingleChartDrawn(false)
-                        }}
-                        options={[
-                          { label: '成本构成', value: 'cost' },
-                          { label: '收益结构', value: 'profit' }
-                        ]}
-                        style={{ width: '100%' }}
-                      />
-                    </Col>
-                    <Col flex="auto">
-                      <Button type="primary" onClick={handleRun} loading={loading} block>
-                        {metricGroup === 'cost' ? '绘制成本饼状图' : '绘制收益结构柱状图'}
+                      <Button type="primary" onClick={handleRun} loading={loading} block disabled={!singleProjectId || !singleVersion}>
+                        绘制图表
                       </Button>
                     </Col>
                   </Row>
@@ -1090,21 +1075,37 @@ function DashboardVisualization({ embedded = false }) {
 
       {activeTab === 'single' ? (
         singleResult?.type === 'single' && singleResult.row ? (
-          metricGroup === 'cost' ? (
-            <CostComposition
-              projectId={singleProjectId}
-              projectName={singleProjectId ? projectLabelMap.get(singleProjectId) || String(singleProjectId) : ''}
-              versionId={singleVersion}
-              costDetails={singleResult.row.cost_details}
-              homeMetrics={singleResult.row.home_metrics}
-              costCompositionRemarks={singleResult.row.cost_composition_remarks}
-              showChart={singleChartDrawn}
-            />
-          ) : (
-            <ProfitStructure profitDetails={singleResult.row.profit_details} showChart={singleChartDrawn} />
-          )
+          <>
+            <Card title="内部分析表格" style={{ marginBottom: 24 }}>
+              <VersionDiffTemplateTable
+                mode="single"
+                rows={[singleResult.row]}
+                projectId={singleProjectId}
+                baseVersion={singleVersion}
+              />
+            </Card>
+            {singleChartDrawn ? (
+              <>
+                <CostComposition
+                  projectId={singleProjectId}
+                  projectName={singleProjectId ? projectLabelMap.get(singleProjectId) || String(singleProjectId) : ''}
+                  versionId={singleVersion}
+                  costDetails={singleResult.row.cost_details}
+                  homeMetrics={singleResult.row.home_metrics}
+                  costCompositionRemarks={singleResult.row.cost_composition_remarks}
+                  showChart
+                  hideTable
+                />
+                <ProfitStructure profitDetails={singleResult.row.profit_details} showChart hideTable />
+              </>
+            ) : (
+              <Card title="图表">
+                <BaseChart option={null} loading={loading} height={320} />
+              </Card>
+            )}
+          </>
         ) : (
-          <Card title="可视化结果">
+          <Card title="内部分析表格">
             <BaseChart option={null} loading={loading} height={420} />
           </Card>
         )

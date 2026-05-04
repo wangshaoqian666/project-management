@@ -15,7 +15,7 @@ const toNumber = (v) => {
   return null
 }
 
-function ProfitStructure({ profitDetails, showChart = true }) {
+function ProfitStructure({ profitDetails, showChart = true, hideTable = false }) {
   const [tierFilter, setTierFilter] = useState('ALL')
 
   const { headers, rows } = useMemo(() => {
@@ -115,16 +115,18 @@ function ProfitStructure({ profitDetails, showChart = true }) {
       }
     >
       {showChart ? <BaseChart option={chart} height={360} /> : null}
-      <TableHoverGlowOutline>
-        <Table
-          style={{ marginTop: 16 }}
-          className="viz-compact-table"
-          dataSource={tableData}
-          columns={columns}
-          pagination={false}
-          scroll={{ x: true }}
-        />
-      </TableHoverGlowOutline>
+      {!hideTable ? (
+        <TableHoverGlowOutline>
+          <Table
+            style={{ marginTop: 16 }}
+            className="viz-compact-table"
+            dataSource={tableData}
+            columns={columns}
+            pagination={false}
+            scroll={{ x: true }}
+          />
+        </TableHoverGlowOutline>
+      ) : null}
     </Card>
   )
 }

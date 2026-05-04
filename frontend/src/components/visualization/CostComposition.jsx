@@ -32,7 +32,8 @@ function CostComposition({
   costDetails,
   homeMetrics,
   costCompositionRemarks,
-  showChart = true
+  showChart = true,
+  hideTable = false
 }) {
   const [remarksDraft, setRemarksDraft] = useState({})
   const [remarksSaved, setRemarksSaved] = useState({})
@@ -271,6 +272,7 @@ function CostComposition({
     <Card
       title="成本构成分析"
       extra={
+        hideTable ? null : (
         <Space>
           <Button
             onClick={() => {
@@ -327,199 +329,206 @@ function CostComposition({
             保存更改
           </Button>
         </Space>
+        )
       }
     >
-      <DynamicCalcTableModal
-        open={dynamicModalOpen}
-        title="灵动计算表"
-        headerText={
-          projectName && versionId !== null && versionId !== undefined && versionId !== ''
-            ? `${String(projectName)}V${String(versionId)}部分成本小计表`
-            : projectName
-              ? `${String(projectName)}部分成本小计表`
-              : ''
-        }
-        items={dynamicSelectedItems}
-        onCancel={() => setDynamicModalOpen(false)}
-      />
-      {hoverTip ? (
-        <div
-          className={`vdtt-tip ${hoverTip.align === 'left' ? 'vdtt-tip-left' : ''}`}
-          style={{ left: hoverTip.x, top: hoverTip.y }}
-        >
-          {hoverTip.lines.map((line, i) => (
-            <div key={i} className="vdtt-tip-line">
-              {line}
+      {!hideTable ? (
+        <>
+          <DynamicCalcTableModal
+            open={dynamicModalOpen}
+            title="灵动计算表"
+            headerText={
+              projectName && versionId !== null && versionId !== undefined && versionId !== ''
+                ? `${String(projectName)}V${String(versionId)}部分成本小计表`
+                : projectName
+                  ? `${String(projectName)}部分成本小计表`
+                  : ''
+            }
+            items={dynamicSelectedItems}
+            onCancel={() => setDynamicModalOpen(false)}
+          />
+          {hoverTip ? (
+            <div
+              className={`vdtt-tip ${hoverTip.align === 'left' ? 'vdtt-tip-left' : ''}`}
+              style={{ left: hoverTip.x, top: hoverTip.y }}
+            >
+              {hoverTip.lines.map((line, i) => (
+                <div key={i} className="vdtt-tip-line">
+                  {line}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : null}
+        </>
       ) : null}
       {showChart ? <BaseChart option={option} height={1000} /> : null}
-      <TableHoverGlowOutline>
-        <Table
-          style={{ marginTop: 16 }}
-          className="cost-composition-table viz-compact-table"
-          dataSource={tableRows}
-          pagination={false}
-          bordered
-          size="small"
-          rowClassName={(record) => {
-            if (record?.rowType === 'summary') return 'cost-composition-row-summary'
-            if (record?.rowType === 'derived') return 'cost-composition-row-derived'
-            return ''
-          }}
-          columns={[
-          {
-            title: '项目',
-            dataIndex: 'item',
-            key: 'item',
-            width: 100,
-            render: (v, record) => {
-              const isItem = record?.rowType === 'item'
-              return {
-                props: { style: isItem ? { background: '#ffef57', textAlign: 'center' } : { textAlign: 'center' } },
-                children: <span style={{ whiteSpace: 'pre-line', display: 'inline-block', width: '100%' }}>{v}</span>
-              }
-            }
-          },
-          { title: '单位', dataIndex: 'unit', key: 'unit', width: 60, render: renderBlankable },
-          { title: '数量', dataIndex: 'qty', key: 'qty', width: 60, render: renderBlankable },
-          { title: '单价(万)', dataIndex: 'unitPriceWan', key: 'unitPriceWan', width: 110, render: renderBlankable },
-          {
-            title: '总价（万）',
-            dataIndex: 'totalWan',
-            key: 'totalWan',
-            width: 110,
-            render: (v, record) => {
-              if (v === null || v === undefined || v === '') return ''
-              const isBoldRow = record?.rowType === 'summary' || record?.rowType === 'derived'
-              const text = record?.rowType === 'derived' ? Number(v).toFixed(2) : formatCellValue(v)
-              const showCheckbox = dynamicMode && record?.rowType === 'item'
-              const checked = dynamicSelectedItems.some((it) => String(it?.item) === String(record?.item))
-              const content = isBoldRow ? <span style={{ fontWeight: 700 }}>{text}</span> : text
-              if (!showCheckbox) {
-                const avgValue = regionAvgMap?.[String(record?.item ?? '')]?.avg_value
-                const dev = deviationEnabled && record?.rowType === 'derived' && isDeviationHigh(v, avgValue)
-                const cls = getDeviationClassName(v, avgValue, dev)
-                if (!cls) return content
-                const handlers = attachDeviationTipHandlers(v, avgValue, dev)
-                return {
-                  props: { className: cls },
-                  children: (
-                    <span style={{ display: 'inline-block', width: '100%' }} {...handlers}>
-                      {content}
+      {!hideTable ? (
+        <TableHoverGlowOutline>
+          <Table
+            style={{ marginTop: 16 }}
+            className="cost-composition-table viz-compact-table"
+            dataSource={tableRows}
+            pagination={false}
+            bordered
+            size="small"
+            rowClassName={(record) => {
+              if (record?.rowType === 'summary') return 'cost-composition-row-summary'
+              if (record?.rowType === 'derived') return 'cost-composition-row-derived'
+              return ''
+            }}
+            columns={[
+              {
+                title: '项目',
+                dataIndex: 'item',
+                key: 'item',
+                width: 100,
+                render: (v, record) => {
+                  const isItem = record?.rowType === 'item'
+                  return {
+                    props: { style: isItem ? { background: '#ffef57', textAlign: 'center' } : { textAlign: 'center' } },
+                    children: <span style={{ whiteSpace: 'pre-line', display: 'inline-block', width: '100%' }}>{v}</span>
+                  }
+                }
+              },
+              { title: '单位', dataIndex: 'unit', key: 'unit', width: 60, render: renderBlankable },
+              { title: '数量', dataIndex: 'qty', key: 'qty', width: 60, render: renderBlankable },
+              { title: '单价(万)', dataIndex: 'unitPriceWan', key: 'unitPriceWan', width: 110, render: renderBlankable },
+              {
+                title: '总价（万）',
+                dataIndex: 'totalWan',
+                key: 'totalWan',
+                width: 110,
+                render: (v, record) => {
+                  if (v === null || v === undefined || v === '') return ''
+                  const isBoldRow = record?.rowType === 'summary' || record?.rowType === 'derived'
+                  const text = record?.rowType === 'derived' ? Number(v).toFixed(2) : formatCellValue(v)
+                  const showCheckbox = dynamicMode && record?.rowType === 'item'
+                  const checked = dynamicSelectedItems.some((it) => String(it?.item) === String(record?.item))
+                  const content = isBoldRow ? <span style={{ fontWeight: 700 }}>{text}</span> : text
+                  if (!showCheckbox) {
+                    const avgValue = regionAvgMap?.[String(record?.item ?? '')]?.avg_value
+                    const dev = deviationEnabled && record?.rowType === 'derived' && isDeviationHigh(v, avgValue)
+                    const cls = getDeviationClassName(v, avgValue, dev)
+                    if (!cls) return content
+                    const handlers = attachDeviationTipHandlers(v, avgValue, dev)
+                    return {
+                      props: { className: cls },
+                      children: (
+                        <span style={{ display: 'inline-block', width: '100%' }} {...handlers}>
+                          {content}
+                        </span>
+                      )
+                    }
+                  }
+                  return (
+                    <span style={{ display: 'grid', gridTemplateColumns: '18px 1fr', alignItems: 'center', width: '100%' }}>
+                      <span style={{ display: 'inline-flex', justifyContent: 'center' }}>
+                        <Checkbox
+                          checked={checked}
+                          onChange={(e) => {
+                            const nextChecked = e.target.checked
+                            setDynamicSelectedItems((prev) => {
+                              const list = Array.isArray(prev) ? prev : []
+                              const itemKey = String(record?.item ?? '')
+                              const exists = list.some((it) => String(it?.item) === itemKey)
+                              if (nextChecked) {
+                                if (exists) return list
+                                return [
+                                  ...list,
+                                  {
+                                    item: record?.item ?? '',
+                                    unit: record?.unit ?? '',
+                                    qty: record?.qty ?? null,
+                                    unitPriceWan: record?.unitPriceWan ?? null,
+                                    totalWan: typeof record?.totalWan === 'number' ? record.totalWan : null,
+                                    kwIndicatorYuanPerKw:
+                                      typeof record?.kwIndicatorYuanPerKw === 'number' ? record.kwIndicatorYuanPerKw : null
+                                  }
+                                ]
+                              }
+                              if (!exists) return list
+                              return list.filter((it) => String(it?.item) !== itemKey)
+                            })
+                          }}
+                        />
+                      </span>
+                      <span style={{ textAlign: 'center' }}>{content}</span>
                     </span>
                   )
                 }
-              }
-              return (
-                <span style={{ display: 'grid', gridTemplateColumns: '18px 1fr', alignItems: 'center', width: '100%' }}>
-                  <span style={{ display: 'inline-flex', justifyContent: 'center' }}>
-                    <Checkbox
-                      checked={checked}
-                      onChange={(e) => {
-                        const nextChecked = e.target.checked
-                        setDynamicSelectedItems((prev) => {
-                          const list = Array.isArray(prev) ? prev : []
-                          const itemKey = String(record?.item ?? '')
-                          const exists = list.some((it) => String(it?.item) === itemKey)
-                          if (nextChecked) {
-                            if (exists) return list
-                            return [
-                              ...list,
-                              {
-                                item: record?.item ?? '',
-                                unit: record?.unit ?? '',
-                                qty: record?.qty ?? null,
-                                unitPriceWan: record?.unitPriceWan ?? null,
-                                totalWan: typeof record?.totalWan === 'number' ? record.totalWan : null,
-                                kwIndicatorYuanPerKw:
-                                  typeof record?.kwIndicatorYuanPerKw === 'number' ? record.kwIndicatorYuanPerKw : null
-                              }
-                            ]
-                          }
-                          if (!exists) return list
-                          return list.filter((it) => String(it?.item) !== itemKey)
-                        })
+              },
+              {
+                title: '单位千瓦指标（元/kW）',
+                dataIndex: 'kwIndicatorYuanPerKw',
+                key: 'kwIndicatorYuanPerKw',
+                width: 110,
+                render: (v, record) => {
+                  const avgValue = regionAvgMap?.[String(record?.item ?? '')]?.avg_value
+                  const dev = deviationEnabled && record?.rowType !== 'derived' && isDeviationHigh(v, avgValue)
+                  const cls = getDeviationClassName(v, avgValue, dev)
+                  if (!cls) return { props: { className: '' }, children: renderBlankable(v) }
+                  const handlers = attachDeviationTipHandlers(v, avgValue, dev)
+                  return {
+                    props: { className: cls },
+                    children: (
+                      <span style={{ display: 'inline-block', width: '100%' }} {...handlers}>
+                        {renderBlankable(v)}
+                      </span>
+                    )
+                  }
+                }
+              },
+              {
+                title: '费用占比（%）',
+                dataIndex: 'costPct',
+                key: 'costPct',
+                width: 110,
+                render: (v, record) => {
+                  if (record?.rowType === 'derived') return ''
+                  if (v === null || v === undefined || v === '') return ''
+                  return `${Number(v).toFixed(2)}%`
+                }
+              },
+              {
+                title: '备注',
+                dataIndex: 'remark',
+                key: 'remark',
+                width: 160,
+                render: (v, record) => {
+                  if (record?.rowType !== 'item') return ''
+                  const current = v === null || v === undefined ? '' : String(v)
+                  if (editingItem === record.item) {
+                    return (
+                      <Input.TextArea
+                        value={editingValue}
+                        autoSize={{ minRows: 1, maxRows: 3 }}
+                        onChange={(e) => {
+                          const next = e.target.value
+                          setEditingValue(next)
+                          setRemarksDraft((prev) => ({ ...prev, [record.item]: next }))
+                        }}
+                        onBlur={() => setEditingItem(null)}
+                      />
+                    )
+                  }
+                  return (
+                    <div
+                      style={{ width: '100%', minHeight: 22, cursor: 'text' }}
+                      onDoubleClick={() => {
+                        setEditingItem(record.item)
+                        setEditingValue(current)
                       }}
-                    />
-                  </span>
-                  <span style={{ textAlign: 'center' }}>{content}</span>
-                </span>
-              )
-            }
-          },
-          {
-            title: '单位千瓦指标（元/kW）',
-            dataIndex: 'kwIndicatorYuanPerKw',
-            key: 'kwIndicatorYuanPerKw',
-            width: 110,
-            render: (v, record) => {
-              const avgValue = regionAvgMap?.[String(record?.item ?? '')]?.avg_value
-              const dev = deviationEnabled && record?.rowType !== 'derived' && isDeviationHigh(v, avgValue)
-              const cls = getDeviationClassName(v, avgValue, dev)
-              if (!cls) return { props: { className: '' }, children: renderBlankable(v) }
-              const handlers = attachDeviationTipHandlers(v, avgValue, dev)
-              return {
-                props: { className: cls },
-                children: (
-                  <span style={{ display: 'inline-block', width: '100%' }} {...handlers}>
-                    {renderBlankable(v)}
-                  </span>
-                )
+                    >
+                      {current}
+                    </div>
+                  )
+                }
               }
-            }
-          },
-          {
-            title: '费用占比（%）',
-            dataIndex: 'costPct',
-            key: 'costPct',
-            width: 110,
-            render: (v, record) => {
-              if (record?.rowType === 'derived') return ''
-              if (v === null || v === undefined || v === '') return ''
-              return `${Number(v).toFixed(2)}%`
-            }
-          },
-          {
-            title: '备注',
-            dataIndex: 'remark',
-            key: 'remark',
-            width: 160,
-            render: (v, record) => {
-              if (record?.rowType !== 'item') return ''
-              const current = v === null || v === undefined ? '' : String(v)
-              if (editingItem === record.item) {
-                return (
-                  <Input.TextArea
-                    value={editingValue}
-                    autoSize={{ minRows: 1, maxRows: 3 }}
-                    onChange={(e) => {
-                      const next = e.target.value
-                      setEditingValue(next)
-                      setRemarksDraft((prev) => ({ ...prev, [record.item]: next }))
-                    }}
-                    onBlur={() => setEditingItem(null)}
-                  />
-                )
-              }
-              return (
-                <div
-                  style={{ width: '100%', minHeight: 22, cursor: 'text' }}
-                  onDoubleClick={() => {
-                    setEditingItem(record.item)
-                    setEditingValue(current)
-                  }}
-                >
-                  {current}
-                </div>
-              )
-            }
-          }
-          ]}
-          onHeaderRow={() => ({ style: { textAlign: 'center' } })}
-        />
-      </TableHoverGlowOutline>
+            ]}
+            onHeaderRow={() => ({ style: { textAlign: 'center' } })}
+          />
+        </TableHoverGlowOutline>
+      ) : null}
     </Card>
   )
 }

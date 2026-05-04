@@ -5,12 +5,14 @@ import TableHoverGlowOutline from '../table/TableHoverGlowOutline'
 import { buildCostCompositionTableRows } from '../../utils/costCompositionTable.mjs'
 import { formatCellValue } from '../../utils/format'
 import { formatCurtailmentRateForCompare } from '../../utils/curtailmentRateFormat.mjs'
-import { exportCompareTableXlsx, getRegionCostKwAverages, saveResourceProjectRemark } from '../../services/api'
+import { exportCompareTableXlsx, getRegionCostKwAverages, saveCostCompositionRemarks, saveResourceProjectRemark } from '../../services/api'
 import { getProjectLocationRawFromHomeMetrics } from '../../utils/projectLocationGrouping'
 import { filterBlockCols, filterBlockRows } from '../../utils/compareTableExportModel.mjs'
 import { buildProfitHeaderIndexMap } from '../../utils/profitHeaderMapping.mjs'
 import { buildMatrix, getSideTriState, setSideAll, toggleMatrixRowAll, toggleSideAll } from '../../utils/compareExportBatchToggle.mjs'
 import { downloadAxiosBlobResponse, getAxiosErrorMessage } from '../../utils/downloadBlob.mjs'
+
+const SINGLE_TABLE_WIDTH_SCALE = 0.5
 
 const RESOURCE_ROWS = [
   { key: 'project_capacity', label: '项目容量', unit: '万千瓦' },
@@ -89,6 +91,47 @@ const toNumberLoose = (v) => {
   const n = toNumber(v)
   if (n !== null) return n
   return parseFirstNumberWithNote(v).value
+}
+
+const normalizeRemarks = (remarks) => {
+  if (!remarks || typeof remarks !== 'object') return {}
+  const out = {}
+  for (const [k, v] of Object.entries(remarks)) {
+    const key = String(k ?? '').trim()
+    if (!key) continue
+    out[key] = v === null || v === undefined ? '' : String(v)
+  }
+  return out
+}
+
+const stableStringify = (obj) => {
+  const entries = Object.entries(obj || {}).sort((a, b) => a[0].localeCompare(b[0]))
+  return JSON.stringify(entries)
+}
+
+const scaleColWidths = (widths, scale) => {
+  const ws = Array.isArray(widths) ? widths.map((w) => (typeof w === 'number' && Number.isFinite(w) ? w : 0)) : []
+  const s = typeof scale === 'number' && Number.isFinite(scale) ? scale : 1
+  const total = ws.reduce((sum, w) => sum + w, 0)
+  if (!ws.length) return []
+  if (total <= 0) return ws.map(() => 0)
+
+  const raw = ws.map((w) => w * s)
+  const base = raw.map((v) => Math.floor(v))
+  const targetSum = Math.max(0, Math.round(total * s))
+  const baseSum = base.reduce((sum, v) => sum + v, 0)
+  let rem = targetSum - baseSum
+  if (rem <= 0) return base
+
+  const order = raw
+    .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .sort((a, b) => b.frac - a.frac)
+
+  const out = base.slice()
+  for (let k = 0; k < rem; k += 1) {
+    out[order[k % order.length].i] += 1
+  }
+  return out
 }
 
 const normalizePercentValue = (raw) => {
@@ -431,6 +474,7 @@ function InlineRemarkCell({ value, canEdit, placeholder, onSave }) {
 function VersionDiffTemplateTable({
   rows,
   projectId,
+  mode = 'versions',
   baseVersion,
   targetVersion,
   deviationEnabled = false,
@@ -441,9 +485,19 @@ function VersionDiffTemplateTable({
   onSelectedItemsChange,
   exportSlotId = null
 }) {
+  const isSingleMode = mode === 'single'
+
   const rcColWidths = useMemo(() => {
+    if (isSingleMode) {
+      const left = [36, 220, 70]
+      const total = 96 * 12
+      const base = Math.floor(total / 4)
+      const rem = total - base * 4
+      const data = Array.from({ length: 4 }, (_, i) => base + (i < rem ? 1 : 0))
+      return [...left, ...scaleColWidths(data, SINGLE_TABLE_WIDTH_SCALE)]
+    }
     return [36, 220, 70, ...Array.from({ length: 12 }, () => 96)]
-  }, [])
+  }, [isSingleMode])
 
   const rcDataWidth = useMemo(() => {
     return rcColWidths.slice(3).reduce((sum, w) => sum + w, 0)
@@ -454,8 +508,8 @@ function VersionDiffTemplateTable({
     [rows, baseVersion]
   )
   const targetRow = useMemo(
-    () => (Array.isArray(rows) ? rows.find(r => r?.version === targetVersion) : null) || null,
-    [rows, targetVersion]
+    () => (isSingleMode ? null : (Array.isArray(rows) ? rows.find(r => r?.version === targetVersion) : null) || null),
+    [isSingleMode, rows, targetVersion]
   )
 
   const userStr = localStorage.getItem('user')
@@ -470,17 +524,33 @@ function VersionDiffTemplateTable({
     setProjectRemark({ base: baseText, target: targetText })
   }, [baseRow, targetRow])
 
+  const [costRemarksDraft, setCostRemarksDraft] = useState({})
+  const [costRemarksSaved, setCostRemarksSaved] = useState({})
+  const [costRemarksSaving, setCostRemarksSaving] = useState(false)
+
+  useEffect(() => {
+    if (!isSingleMode) return
+    const normalized = normalizeRemarks(baseRow?.cost_composition_remarks)
+    setCostRemarksDraft(normalized)
+    setCostRemarksSaved(normalized)
+    setCostRemarksSaving(false)
+  }, [isSingleMode, baseRow, projectId, baseVersion])
+
   const [regionAvgMap, setRegionAvgMap] = useState(null)
 
   const [exportSlotEl, setExportSlotEl] = useState(null)
   useEffect(() => {
+    if (isSingleMode) {
+      setExportSlotEl((prev) => (prev === null ? prev : null))
+      return
+    }
     if (!exportSlotId) {
       setExportSlotEl((prev) => (prev === null ? prev : null))
       return
     }
     const el = document.getElementById(exportSlotId)
     setExportSlotEl((prev) => (prev === el ? prev : el))
-  }, [exportSlotId, dynamicMode])
+  }, [exportSlotId, dynamicMode, isSingleMode])
 
   const locationRaw = useMemo(() => {
     const baseRaw = getProjectLocationRawFromHomeMetrics(baseRow?.home_metrics)
@@ -512,9 +582,13 @@ function VersionDiffTemplateTable({
     if (!baseRow) return null
     const costDetails = Array.isArray(baseRow?.cost_details) ? baseRow.cost_details : []
     const homeMetrics = Array.isArray(baseRow?.home_metrics) ? baseRow.home_metrics : []
-    const built = buildCostCompositionTableRows({ costDetails, homeMetrics })
+    const built = buildCostCompositionTableRows({
+      costDetails,
+      homeMetrics,
+      remarkOverrides: isSingleMode ? costRemarksDraft : undefined
+    })
     return new Map((Array.isArray(built) ? built : []).map((r) => [String(r?.item ?? ''), r]))
-  }, [baseRow])
+  }, [baseRow, costRemarksDraft, isSingleMode])
 
   const targetCostMap = useMemo(() => {
     if (!targetRow) return null
@@ -558,13 +632,14 @@ function VersionDiffTemplateTable({
   }, [tierKeys])
 
   const profitColWidths = useMemo(() => {
-    const n = priceHeaders.length * 3
+    const n = isSingleMode ? priceHeaders.length : priceHeaders.length * 3
     if (!n) return []
     const base = Math.floor(rcDataWidth / n)
     const rem = rcDataWidth - base * n
     return Array.from({ length: n }, (_, i) => base + (i < rem ? 1 : 0))
-  }, [priceHeaders.length, rcDataWidth])
+  }, [isSingleMode, priceHeaders.length, rcDataWidth])
 
+  const singleLabel = baseVersion ? `V${baseVersion}` : 'V'
   const baseLabel = baseVersion ? `V${baseVersion}(基准)` : 'V（基准）'
   const targetLabel = targetVersion ? `V${targetVersion}(对比)` : 'V（对比）'
   const changeGroupTitle =
@@ -1157,6 +1232,7 @@ function VersionDiffTemplateTable({
   }
 
   const doExport = async (mode) => {
+    if (isSingleMode) return
     setExportLoading(true)
     try {
       const blocks = [buildResourceBlock(mode), buildCostBlock(mode), buildProfitBlock(mode)]
@@ -1230,6 +1306,251 @@ function VersionDiffTemplateTable({
         {`${r.toFixed(2)}%`}
         {arrow ? <span className="vdtt-rate-arrow">{arrow}</span> : null}
       </span>
+    )
+  }
+
+  if (isSingleMode) {
+    const canSave =
+      projectId !== null &&
+      projectId !== undefined &&
+      baseVersion !== null &&
+      baseVersion !== undefined &&
+      baseVersion !== '' &&
+      canEditByRole &&
+      !costRemarksSaving
+    const isDirty = stableStringify(costRemarksDraft) !== stableStringify(costRemarksSaved)
+
+    return (
+      <div className="vdtt-wrap">
+        <div className="vdtt-exportbar">
+          <div className="vdtt-exportbar-left">
+            <Space>
+              <Button
+                type="primary"
+                size="small"
+                disabled={!canSave || !isDirty}
+                loading={costRemarksSaving}
+                onClick={async () => {
+                  if (!canSave) return
+                  setCostRemarksSaving(true)
+                  try {
+                    await saveCostCompositionRemarks(projectId, baseVersion, costRemarksDraft)
+                    setCostRemarksSaved(costRemarksDraft)
+                    message.success('备注已保存')
+                  } catch (e) {
+                    if (e?.response?.status === 403) message.error('无编辑权限')
+                    else message.error('保存失败')
+                  } finally {
+                    setCostRemarksSaving(false)
+                  }
+                }}
+              >
+                保存更改
+              </Button>
+              <span className="vdtt-exportbar-tip">提示：双击成本项下方备注区域可编辑</span>
+            </Space>
+          </div>
+        </div>
+        <TableHoverGlowOutline>
+          <div className="vdtt-scroll">
+            <table className="vdtt-table vdtt-single-table vdtt-resource">
+              <colgroup>
+                {rcColWidths.map((w, i) => (
+                  <col key={i} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <tbody>
+                <tr className="vdtt-head-main">
+                  <td className="vdtt-section vdtt-section-resource" rowSpan={RESOURCE_ROWS.length + 2}>
+                    资源信息
+                  </td>
+                  <th colSpan={2}>类别</th>
+                  <th colSpan={4}>{singleLabel}</th>
+                </tr>
+                <tr className="vdtt-head-sub">
+                  <th>项目</th>
+                  <th>单位</th>
+                  <th colSpan={4} />
+                </tr>
+                {RESOURCE_ROWS.map((r) => {
+                  const isWindSpeed = r.key === 'wind_speed'
+                  const label = (() => {
+                    if (!isWindSpeed) return r.label
+                    const picker = RESOURCE_PICKERS.wind_speed
+                    const baseRaw = findRawByCandidates({
+                      items: baseRow?.home_metrics,
+                      candidates: picker.candidates,
+                      fallbackKeywords: picker.fallbackKeywords
+                    })
+                    const baseNote = parseFirstNumberWithNote(baseRaw).note
+                    return baseNote ? `${r.label}（${baseNote}）` : r.label
+                  })()
+
+                  const picker = RESOURCE_PICKERS[r.key]
+                  const isCurtailmentRate = r.key === 'curtailment_rate'
+                  const baseVal = (() => {
+                    if (!picker) return null
+                    if (isWindSpeed) {
+                      const raw = findRawByCandidates({
+                        items: baseRow?.home_metrics,
+                        candidates: picker.candidates,
+                        fallbackKeywords: picker.fallbackKeywords
+                      })
+                      return parseFirstNumberWithNote(raw).value
+                    }
+                    if (isCurtailmentRate) {
+                      const raw = findRawByCandidates({
+                        items: baseRow?.home_metrics,
+                        candidates: picker.candidates,
+                        fallbackKeywords: picker.fallbackKeywords
+                      })
+                      return formatCurtailmentRateForCompare(raw)
+                    }
+                    return pickByCandidates({
+                      items: baseRow?.home_metrics,
+                      candidates: picker.candidates,
+                      mode: picker.mode === 'number' ? 'number' : 'text',
+                      fallbackKeywords: picker.fallbackKeywords
+                    })
+                  })()
+
+                  return (
+                    <tr key={r.key}>
+                      <td className="vdtt-left">{label}</td>
+                      <td className="vdtt-unit">{r.unit}</td>
+                      <td colSpan={4}>
+                        <span style={{ textAlign: 'center', display: 'inline-block', width: '100%' }}>
+                          {renderValueCell(baseVal)}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+
+            <table className="vdtt-table vdtt-single-table vdtt-cost">
+              <colgroup>
+                {rcColWidths.map((w, i) => (
+                  <col key={i} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <tbody>
+                <tr className="vdtt-head-main">
+                  <td className="vdtt-section vdtt-section-cost" rowSpan={COST_ROWS.length + 2}>
+                    成本
+                  </td>
+                  <th rowSpan={2}>项目</th>
+                  <th rowSpan={2}>单位</th>
+                  <th colSpan={4}>{singleLabel}</th>
+                </tr>
+                <tr className="vdtt-head-sub">
+                  <th>数量</th>
+                  <th>单价(万)</th>
+                  <th>总价(万)</th>
+                  <th>单位千瓦指标(元/kW)</th>
+                </tr>
+                {COST_ROWS.map((r) => {
+                  const item = COST_KEY_TO_ITEM[r.key] || ''
+                  const b = item && baseCostMap ? baseCostMap.get(item) : null
+                  const isTotal = r.key === 'total'
+                  const isDerived = r.key === 'unit_kw_cost' || r.key === 'unit_kw_cost_wo_turbine'
+                  const baseQty = !isTotal && !isDerived ? b?.qty ?? null : null
+                  const baseUnitPrice = !isTotal && !isDerived ? b?.unitPriceWan ?? null : null
+                  const baseTotal = isTotal ? b?.totalWan ?? null : !isTotal && !isDerived ? b?.totalWan ?? null : null
+                  const baseKw = isDerived ? b?.totalWan ?? null : isTotal ? b?.kwIndicatorYuanPerKw ?? null : b?.kwIndicatorYuanPerKw ?? null
+                  const isItem = b?.rowType === 'item'
+                  const remarkValue = item ? costRemarksDraft?.[String(item)] ?? '' : ''
+                  return (
+                    <tr key={r.key}>
+                      <td className="vdtt-left">
+                        <div>{r.label}</div>
+                        {isItem ? (
+                          <div style={{ marginTop: 4 }}>
+                            <InlineRemarkCell
+                              value={remarkValue}
+                              canEdit={!!projectId && !!baseVersion && canEditByRole}
+                              placeholder="双击添加备注"
+                              onSave={async (text) => {
+                                const next = text === null || text === undefined ? '' : String(text)
+                                setCostRemarksDraft((prev) => ({ ...(prev || {}), [String(item)]: next }))
+                              }}
+                            />
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="vdtt-unit">{r.unit}</td>
+                      <td>{renderValueCell(baseQty)}</td>
+                      <td>{renderValueCell(baseUnitPrice)}</td>
+                      <td>{renderValueCell(baseTotal)}</td>
+                      <td>{renderValueCell(baseKw)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+
+            <table className="vdtt-table vdtt-single-table vdtt-profit">
+              <colgroup>
+                <col style={{ width: rcColWidths[0] }} />
+                <col style={{ width: rcColWidths[1] }} />
+                <col style={{ width: rcColWidths[2] }} />
+                {profitColWidths.map((w, i) => (
+                  <col key={i} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <tbody>
+                <tr className="vdtt-head-main">
+                  <td className="vdtt-section vdtt-section-profit" rowSpan={profitRowsToRender.length + 2}>
+                    收益
+                  </td>
+                  <th rowSpan={2}>项目</th>
+                  <th rowSpan={2}>单位</th>
+                  <th colSpan={priceHeaders.length}>{singleLabel}</th>
+                </tr>
+                <tr className="vdtt-head-sub">
+                  {tierKeys.map((tierKey, i) => (
+                    <th key={`b-${String(tierKey)}`}>
+                      <span className="vdtt-head-wrap">{priceHeaders[i]}</span>
+                    </th>
+                  ))}
+                </tr>
+                {profitRowsToRender.map((r) => (
+                  <tr key={r.key}>
+                    <td className="vdtt-left">{r.label}</td>
+                    <td className="vdtt-unit">{r.unit}</td>
+                    {(() => {
+                      const getLcoe = (row) => {
+                        const raw = findRawByCandidates({
+                          items: row?.home_metrics,
+                          candidates: ['度电成本（元/kWh）', '度电成本(元/kWh)', '度电成本', '度电成本（元/kwh）', '度电成本(元/kwh)'],
+                          fallbackKeywords: ['度电成本']
+                        })
+                        return toNumberLoose(raw)
+                      }
+
+                      const pickFromProfit = (info, tierKey, idx) => {
+                        if (!info || typeof info !== 'object') return null
+                        if (typeof idx !== 'number' || idx < 0) return null
+                        const rowArr = info.tierMap.get(tierKey)
+                        if (!Array.isArray(rowArr)) return null
+                        return toNumberLoose(rowArr?.[idx])
+                      }
+
+                      const baseVals = tierKeys.map((tierKey) => {
+                        if (r.key === 'lcoe') return getLcoe(baseRow)
+                        return pickFromProfit(baseProfitInfo, tierKey, baseProfitInfo.idx?.[r.key])
+                      })
+
+                      return baseVals.map((v, i) => <td key={`b-${i}`}>{renderValueCell(v)}</td>)
+                    })()}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </TableHoverGlowOutline>
+      </div>
     )
   }
 
