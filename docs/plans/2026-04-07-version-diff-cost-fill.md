@@ -29,7 +29,7 @@
 1. Create a constant mapping from `COST_ROWS.key` to the exact `item` strings used in `buildCostCompositionTableRows`.
 2. Handle special derived/summary rows:
    - “合计” renders in the “总价(万)” column.
-   - “单位千瓦造价/去除风机单位千瓦造价” render in the “单位千瓦指标(元/kW)” column (value source is the derived row’s numeric value).
+   - “单位千瓦造价/去除风机、塔筒单位千瓦造价” render in the “单位千瓦指标(元/kW)” column (value source is the derived row’s numeric value).
 
 ### Task 3: Compute and render change rates
 

@@ -4,6 +4,22 @@ from app.utils.cost_composition import build_cost_composition_rows
 
 
 class CostCompositionResourceFeeTestCase(unittest.TestCase):
+    def test_unit_kw_cost_wo_turbine_and_tower(self):
+        home_metrics = [
+            {'header': '项目容量', 'value': 10},
+        ]
+        cost_details = [
+            {'header': '风机（万元）', 'value': 200},
+            {'header': '塔筒（万元）', 'value': 50},
+            {'header': '清障（万元）', 'value': 100},
+            {'header': '建设投资（万元）', 'value': 1000},
+        ]
+
+        rows = build_cost_composition_rows(cost_details, home_metrics)
+        derived = next((r for r in rows if r.get('rowType') == 'derived' and r.get('item') == '去除风机、塔筒单位千瓦造价（元/kW）'), None)
+        self.assertIsNotNone(derived)
+        self.assertEqual(10, derived.get('totalWan'))
+
     def test_resource_fee_default_zero_and_order(self):
         home_metrics = [
             {'header': '项目容量', 'value': 10},

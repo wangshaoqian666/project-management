@@ -244,15 +244,16 @@ export function buildCostCompositionTableRows({ costDetails, homeMetrics, remark
   })
 
   const windTotal = pickCostTotalWan(costDetails, '风机') ?? 0
+  const towerTotal = pickCostTotalWan(costDetails, '塔筒') ?? 0
 
   const kwTotal = round2(capacity ? totalWan / capacity : null)
-  const kwWithoutWind = round2(capacity ? (totalWan - windTotal) / capacity : null)
+  const kwWithoutWind = round2(capacity ? (totalWan - windTotal - towerTotal) / capacity : null)
   const totalKwIndicatorYuanPerKw = roundInt(capacity && totalWan !== null ? totalWan / capacity : null)
 
   return [
     ...withPct,
     buildBaseRow({ item: '合计', unit: '', qty: null, totalWan, unitPriceWan: null, costPct: 100, kwIndicatorYuanPerKw: totalKwIndicatorYuanPerKw, remark: '', rowType: 'summary' }),
     buildBaseRow({ item: '单位千瓦造价（元/kW）', unit: '', qty: null, totalWan: kwTotal, unitPriceWan: null, kwIndicatorYuanPerKw: null, remark: '', rowType: 'derived' }),
-    buildBaseRow({ item: '去除风机单位千瓦造价（元/kW）', unit: '', qty: null, totalWan: kwWithoutWind, unitPriceWan: null, kwIndicatorYuanPerKw: null, remark: '', rowType: 'derived' })
+    buildBaseRow({ item: '去除风机、塔筒单位千瓦造价（元/kW）', unit: '', qty: null, totalWan: kwWithoutWind, unitPriceWan: null, kwIndicatorYuanPerKw: null, remark: '', rowType: 'derived' })
   ]
 }

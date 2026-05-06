@@ -212,7 +212,7 @@ const COST_ROWS = [
   { key: 'resource_fee', label: '资源费', unit: '项' },
   { key: 'total', label: '合计', unit: '' },
   { key: 'unit_kw_cost', label: '单位千瓦造价（元/kW）', unit: '' },
-  { key: 'unit_kw_cost_wo_turbine', label: '去除风机单位千瓦造价（元/kW）', unit: '' }
+  { key: 'unit_kw_cost_wo_turbine', label: '去除风机、塔筒单位千瓦造价（元/kW）', unit: '' }
 ]
 
 const COST_KEY_TO_ITEM = {
@@ -242,7 +242,7 @@ const COST_KEY_TO_ITEM = {
   outline_apportion: '外线分摊费',
   total: '合计',
   unit_kw_cost: '单位千瓦造价（元/kW）',
-  unit_kw_cost_wo_turbine: '去除风机单位千瓦造价（元/kW）'
+  unit_kw_cost_wo_turbine: '去除风机、塔筒单位千瓦造价（元/kW）'
 }
 
 const PROFIT_ROWS = [

@@ -246,8 +246,9 @@ def build_cost_composition_rows(cost_details, home_metrics, remark_overrides=Non
         with_pct.append({**r, 'costPct': pct})
 
     wind_total = _pick_cost_total_wan(cost_details, '风机') or 0
+    tower_total = _pick_cost_total_wan(cost_details, '塔筒') or 0
     kw_total = _round2(total_wan / capacity) if capacity else None
-    kw_without_wind = _round2((total_wan - wind_total) / capacity) if capacity else None
+    kw_without_wind = _round2((total_wan - wind_total - tower_total) / capacity) if capacity else None
     total_kw_indicator = _round_int(total_wan / capacity) if capacity else None
 
     return [
@@ -275,7 +276,7 @@ def build_cost_composition_rows(cost_details, home_metrics, remark_overrides=Non
             'costPct': None,
         },
         {
-            'item': '去除风机单位千瓦造价（元/kW）',
+            'item': '去除风机、塔筒单位千瓦造价（元/kW）',
             'rowType': 'derived',
             'unit': '',
             'qty': None,

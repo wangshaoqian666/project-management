@@ -61,7 +61,7 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
   assert.equal(kwTotal.totalWan, 3768.97)
   assert.equal(kwTotal.costPct, null)
 
-  const kwWithoutWind = rows.find((r) => r.item === '去除风机单位千瓦造价（元/kW）')
+  const kwWithoutWind = rows.find((r) => r.item === '去除风机、塔筒单位千瓦造价（元/kW）')
   assert.equal(kwWithoutWind.totalWan, 2175.96)
   assert.equal(kwWithoutWind.costPct, null)
 }
@@ -101,6 +101,24 @@ import { buildCostCompositionTableRows } from '../src/utils/costCompositionTable
   const rf = rows.find((r) => r.item === '资源费')
   assert.ok(rf)
   assert.equal(rf.totalWan, 0)
+}
+
+{
+  const rows = buildCostCompositionTableRows({
+    costDetails: [
+      { header: '风机（万元）', value: 200 },
+      { header: '塔筒（万元）', value: 50 },
+      { header: '清障（万元）', value: 100 },
+      { header: '建设投资（万元）', value: 1000 }
+    ],
+    homeMetrics: [{ header: '项目容量', value: 10 }]
+  })
+
+  const total = rows.find((r) => r.item === '合计')
+  assert.equal(total.totalWan, 350)
+
+  const kwWithoutWindAndTower = rows.find((r) => r.item === '去除风机、塔筒单位千瓦造价（元/kW）')
+  assert.equal(kwWithoutWindAndTower.totalWan, 10)
 }
 
 {
