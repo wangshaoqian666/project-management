@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:unit": "node tests/versionHeader.test.mjs && node tests/projectCreateData.test.mjs && node tests/tableColumnResize.test.mjs && node tests/costCompositionTable.test.mjs && node tests/resourceFee.test.mjs && node tests/profitRows.test.mjs && node tests/profitHeaderMapping.test.mjs && node tests/tableHoverGlowOutline.test.mjs && node tests/compareTableExportModel.test.mjs && node tests/downloadBlob.test.mjs && node tests/compareExportBatchToggle.test.mjs && node tests/projectLocationGrouping.test.mjs && node tests/curtailmentRateFormat.test.mjs"
+    "test:unit": "node tests/versionHeader.test.mjs && node tests/projectCreateData.test.mjs && node tests/tableColumnResize.test.mjs && node tests/costCompositionTable.test.mjs && node tests/resourceFee.test.mjs && node tests/profitRows.test.mjs && node tests/profitHeaderMapping.test.mjs && node tests/tableHoverGlowOutline.test.mjs && node tests/compareTableExportModel.test.mjs && node tests/downloadBlob.test.mjs && node tests/compareExportBatchToggle.test.mjs && node tests/projectLocationGrouping.test.mjs && node tests/curtailmentRateFormat.test.mjs && node tests/watermarkText.test.mjs"
   },
   "dependencies": {
     "antd": "^5.12.0",

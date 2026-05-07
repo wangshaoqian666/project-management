@@ -22,6 +22,7 @@ import Compare from './pages/Compare'
 import Users from './pages/Users'
 import UserPermissions from './pages/UserPermissions'
 import ChangePasswordModal from './components/ChangePasswordModal'
+import Watermark from './components/Watermark'
 import { APP_TITLE } from './utils/appMeta.mjs'
 
 const { Header, Content, Sider } = Layout
@@ -74,6 +75,7 @@ function AppLayout({ children }) {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
+      <Watermark username={user?.username} enabled={!!user?.username} />
       <Sider breakpoint="lg" collapsedWidth="0" className="app-sider">
         <div
           style={{
